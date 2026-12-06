@@ -31,6 +31,8 @@ import cl.midosis.credencial.Carga
 import cl.midosis.credencial.Lectura
 import cl.midosis.motor.rutina.Rutina
 import cl.midosis.paciente.BuildConfig
+import cl.midosis.paciente.ajustes.AlmacenDeModoSimple
+import androidx.compose.material3.Surface
 import cl.midosis.paciente.aviso.AlmacenDeAviso
 import cl.midosis.paciente.codigo.ClavesEmpaquetadas
 import cl.midosis.paciente.codigo.CodigosDeEjemplo
@@ -75,6 +77,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
 
 /** Dónde está el paciente dentro de la aplicación. */
 private sealed interface Pantalla {
@@ -96,6 +99,9 @@ private sealed interface Pantalla {
     data class Aviso(val primeraVez: Boolean) : Pantalla
     data object Voz : Pantalla
     data object Borrado : Pantalla
+
+    /** En el modo simple, lo que no es cargar ni ver el tratamiento (HU-23). */
+    data object Opciones : Pantalla
     data class Revisar(val tratamiento: TratamientoGuardado, val revision: RevisionDelPlan) : Pantalla
 }
 
@@ -120,6 +126,14 @@ fun AppPaciente() {
     var porProgramar by remember { mutableStateOf<TratamientoGuardado?>(null) }
     val almacenDePerfiles = remember { AlmacenDePerfiles(contexto) }
     var perfiles by remember { mutableStateOf(almacenDePerfiles.leer()) }
+    val modoSimple = remember { AlmacenDeModoSimple(contexto) }
+    var simple by remember { mutableStateOf(modoSimple.activo()) }
+
+    fun usarModoSimple(activo: Boolean) {
+        modoSimple.guardar(activo)
+        simple = activo
+        pantalla = Pantalla.Inicio
+    }
 
     /** La rutina de un perfil; la del principal está siempre a mano en [rutina]. */
     fun rutinaDe(perfil: String): RutinaGuardada? = if (perfil.isEmpty()) rutina else AlmacenDeRutina(contexto, perfil).leer()
@@ -225,123 +239,142 @@ fun AppPaciente() {
         }
     }
 
-    when (val p = pantalla) {
-        Pantalla.Inicio -> Inicio(
-            tratamientos = lista,
-            perfiles = perfiles,
-            alAbrirPerfiles = { pantalla = Pantalla.Perfiles },
-            estados = estados,
-            alDesactivarAlarmas = { t ->
-                // Lo confirma el paciente: la respuesta de core no va firmada (ver EstadoDeCodigo).
-                programador.quitarTomas(Correcciones.esDe(t), perfil = t.perfil)
-                estadosGuardados.marcarAlarmasDesactivadas(t.carga.id)
-                estados = estadosGuardados.leer()
-            },
-            rutina = rutina,
-            alCargar = { pantalla = Pantalla.Escanear },
-            alAjustarRutina = { pantalla = Pantalla.Entrevistar(rutina?.let { Entrevista.desde(it.rutina) } ?: Entrevista()) },
-            alAbrirPruebas = { pantalla = Pantalla.Pruebas },
-            alRevisarPermisos = { pantalla = Pantalla.Permisos },
-            alAbrirPrivacidad = { pantalla = Pantalla.Privacidad },
-            alAbrirVoz = { pantalla = Pantalla.Voz },
-            alAbrirAviso = { pantalla = Pantalla.Aviso(primeraVez = false) },
-        )
-        is Pantalla.Aviso -> PantallaDeAviso(
-            alEntender = if (p.primeraVez) ({ avisos.registrarLectura(); pantalla = Pantalla.Inicio }) else null,
-            alVolver = if (p.primeraVez) null else ({ pantalla = Pantalla.Inicio }),
-        )
-        Pantalla.Privacidad -> Privacidad(
-            alBorrar = {
-                Supresion.ejecutar(contexto)
-                lista = emptyList()
-                rutina = null
-                perfiles = almacenDePerfiles.leer()
-                porProgramar = null
-                pantalla = Pantalla.Borrado
-            },
-            alVolver = { pantalla = Pantalla.Inicio },
-        )
-        Pantalla.Voz -> LecturaEnVozAlta(alVolver = { pantalla = Pantalla.Inicio })
-        Pantalla.Borrado -> Aviso(
-            titulo = "Se borraron todos tus datos",
-            explicacion = "Ya no queda en este teléfono ningún tratamiento, horario ni alarma de MiDosis.",
-            alReintentar = null,
-            alVolver = { pantalla = Pantalla.Inicio },
-        )
-        Pantalla.Escanear -> Marco("Carga tu tratamiento") {
-            Text("Apunta la cámara al código impreso en el comprobante de la farmacia.")
-            EscanerDeCodigo(alLeer = ::leerCodigo)
-            if (BuildConfig.DEBUG) CodigoDePrueba(alGenerar = ::leerCodigo)
-            TextButton(onClick = { pantalla = Pantalla.CodigoCorto }) { Text("¿No se puede leer? Escribe el código y el PIN") }
-            OutlinedButton(onClick = { pantalla = Pantalla.Inicio }, modifier = Modifier.fillMaxWidth()) { Text("Cancelar") }
-        }
-        Pantalla.CodigoCorto -> Marco("Escribe el código") {
-            IngresoDeCodigoCorto(alObtener = ::leerCodigo, alCancelar = { pantalla = Pantalla.Escanear })
-        }
-        is Pantalla.Confirmar -> Confirmacion(
-            carga = p.lectura.carga,
-            reemplaza = lista.firstOrNull { it.carga.id == p.lectura.carga.reemplazaA },
-            perfiles = perfiles,
-            tratamientos = lista,
-            alGuardar = { perfil ->
-                val nuevo = TratamientoGuardado(p.lectura.carga, Instant.now().epochSecond, p.lectura.kid, perfil)
-                val conRutina = rutinaDe(perfil)
-                when {
-                    tratamientos.contiene(nuevo.carga.id) -> pantalla = Pantalla.YaCargado
-                    conRutina == null -> {
-                        // Con el primer tratamiento se pregunta la rutina (CU-P-02); el plan se
-                        // revisa y se guarda al terminar la entrevista.
-                        porProgramar = nuevo
-                        pantalla = Pantalla.Entrevistar(Entrevista(), perfil)
+    // El modo simple cambia la letra de toda la aplicación (HU-23).
+    TemaMiDosis(simple) { Surface {
+        when (val p = pantalla) {
+            Pantalla.Inicio -> Inicio(
+                tratamientos = lista,
+                perfiles = perfiles,
+                alAbrirPerfiles = { pantalla = Pantalla.Perfiles },
+                estados = estados,
+                alDesactivarAlarmas = { t ->
+                    // Lo confirma el paciente: la respuesta de core no va firmada (ver EstadoDeCodigo).
+                    programador.quitarTomas(Correcciones.esDe(t), perfil = t.perfil)
+                    estadosGuardados.marcarAlarmasDesactivadas(t.carga.id)
+                    estados = estadosGuardados.leer()
+                },
+                rutina = rutina,
+                alCargar = { pantalla = Pantalla.Escanear },
+                alAjustarRutina = { pantalla = Pantalla.Entrevistar(rutina?.let { Entrevista.desde(it.rutina) } ?: Entrevista()) },
+                alAbrirPruebas = { pantalla = Pantalla.Pruebas },
+                alRevisarPermisos = { pantalla = Pantalla.Permisos },
+                alAbrirPrivacidad = { pantalla = Pantalla.Privacidad },
+                alAbrirVoz = { pantalla = Pantalla.Voz },
+                alAbrirAviso = { pantalla = Pantalla.Aviso(primeraVez = false) },
+                alUsarModoSimple = { usarModoSimple(true) },
+                alAbrirOpciones = { pantalla = Pantalla.Opciones },
+            )
+            Pantalla.Opciones -> Opciones(
+                perfiles = perfiles,
+                rutina = rutina,
+                alAjustarRutina = { pantalla = Pantalla.Entrevistar(rutina?.let { Entrevista.desde(it.rutina) } ?: Entrevista()) },
+                alAbrirVoz = { pantalla = Pantalla.Voz },
+                alAbrirPerfiles = { pantalla = Pantalla.Perfiles },
+                alAbrirPrivacidad = { pantalla = Pantalla.Privacidad },
+                alAbrirAviso = { pantalla = Pantalla.Aviso(primeraVez = false) },
+                alAbrirPruebas = { pantalla = Pantalla.Pruebas },
+                alUsarModoCompleto = { usarModoSimple(false) },
+                alVolver = { pantalla = Pantalla.Inicio },
+            )
+            is Pantalla.Aviso -> PantallaDeAviso(
+                alEntender = if (p.primeraVez) ({ avisos.registrarLectura(); pantalla = Pantalla.Inicio }) else null,
+                alVolver = if (p.primeraVez) null else ({ pantalla = Pantalla.Inicio }),
+            )
+            Pantalla.Privacidad -> Privacidad(
+                alBorrar = {
+                    Supresion.ejecutar(contexto)
+                    lista = emptyList()
+                    rutina = null
+                    perfiles = almacenDePerfiles.leer()
+                    porProgramar = null
+                    // El archivo del modo simple también se borró: se vuelve al modo completo.
+                    simple = modoSimple.activo()
+                    pantalla = Pantalla.Borrado
+                },
+                alVolver = { pantalla = Pantalla.Inicio },
+            )
+            Pantalla.Voz -> LecturaEnVozAlta(alVolver = { pantalla = Pantalla.Inicio })
+            Pantalla.Borrado -> Aviso(
+                titulo = "Se borraron todos tus datos",
+                explicacion = "Ya no queda en este teléfono ningún tratamiento, horario ni alarma de MiDosis.",
+                alReintentar = null,
+                alVolver = { pantalla = Pantalla.Inicio },
+            )
+            Pantalla.Escanear -> Marco("Carga tu tratamiento") {
+                Text("Apunta la cámara al código impreso en el comprobante de la farmacia.")
+                EscanerDeCodigo(alLeer = ::leerCodigo)
+                if (BuildConfig.DEBUG) CodigoDePrueba(alGenerar = ::leerCodigo)
+                TextButton(onClick = { pantalla = Pantalla.CodigoCorto }) { Text("¿No se puede leer? Escribe el código y el PIN") }
+                OutlinedButton(onClick = { pantalla = Pantalla.Inicio }, modifier = Modifier.fillMaxWidth()) { Text("Cancelar") }
+            }
+            Pantalla.CodigoCorto -> Marco("Escribe el código") {
+                IngresoDeCodigoCorto(alObtener = ::leerCodigo, alCancelar = { pantalla = Pantalla.Escanear })
+            }
+            is Pantalla.Confirmar -> Confirmacion(
+                carga = p.lectura.carga,
+                reemplaza = lista.firstOrNull { it.carga.id == p.lectura.carga.reemplazaA },
+                perfiles = perfiles,
+                tratamientos = lista,
+                alGuardar = { perfil ->
+                    val nuevo = TratamientoGuardado(p.lectura.carga, Instant.now().epochSecond, p.lectura.kid, perfil)
+                    val conRutina = rutinaDe(perfil)
+                    when {
+                        tratamientos.contiene(nuevo.carga.id) -> pantalla = Pantalla.YaCargado
+                        conRutina == null -> {
+                            // Con el primer tratamiento se pregunta la rutina (CU-P-02); el plan se
+                            // revisa y se guarda al terminar la entrevista.
+                            porProgramar = nuevo
+                            pantalla = Pantalla.Entrevistar(Entrevista(), perfil)
+                        }
+                        else -> revisarPlan(nuevo, conRutina)
                     }
-                    else -> revisarPlan(nuevo, conRutina)
-                }
-            },
-            alCancelar = { pantalla = Pantalla.Inicio },
-        )
-        is Pantalla.Rechazo -> Aviso(
-            titulo = stringResource(p.mensaje.titulo),
-            explicacion = stringResource(p.mensaje.explicacion),
-            alReintentar = { pantalla = Pantalla.Escanear },
-            alVolver = { pantalla = Pantalla.Inicio },
-        )
-        Pantalla.YaCargado -> Aviso(
-            titulo = "Este tratamiento ya está en tu teléfono",
-            explicacion = "No se cargó de nuevo. Lo encuentras en la pantalla principal.",
-            alReintentar = null,
-            alVolver = { pantalla = Pantalla.Inicio },
-        )
-        is Pantalla.Entrevistar -> EntrevistaDeRutina(
-            inicial = p.entrevista,
-            alTerminar = { guardarRutina(RutinaGuardada(it, porDefecto = false), p.perfil) },
-            alOmitir = { guardarRutina(RutinaGuardada(Rutina.POR_DEFECTO, porDefecto = true), p.perfil) },
-        )
-        Pantalla.Perfiles -> PantallaDePerfiles(
-            perfiles = perfiles,
-            tratamientos = lista,
-            alGuardar = { nuevos ->
-                almacenDePerfiles.guardar(nuevos)
-                perfiles = almacenDePerfiles.leer()
-            },
-            alAjustarHorarios = { perfil ->
-                pantalla = Pantalla.Entrevistar(rutinaDe(perfil)?.let { Entrevista.desde(it.rutina) } ?: Entrevista(), perfil)
-            },
-            alVolver = { pantalla = Pantalla.Inicio },
-        )
-        is Pantalla.Revisar -> RevisarPlan(
-            inicial = p.revision,
-            rutina = rutinaDe(p.tratamiento.perfil)?.rutina ?: Rutina.POR_DEFECTO,
-            alConfirmar = { programarAlarmas(p.tratamiento, it) },
-            alUsarPropuesto = { programarAlarmas(p.tratamiento, p.revision) },
-        )
-        Pantalla.Permisos -> PermisosDeAlarmas(
-            alListo = { programador.reprogramarGuardadas(); pantalla = Pantalla.Inicio },
-        )
-        Pantalla.Pruebas -> Column {
-            TextButton(onClick = { pantalla = Pantalla.Inicio }, modifier = Modifier.safeDrawingPadding()) { Text("← Volver") }
-            PruebaDeAlarmas(rutina) { pantalla = Pantalla.Entrevistar(rutina?.let { Entrevista.desde(it.rutina) } ?: Entrevista()) }
+                },
+                alCancelar = { pantalla = Pantalla.Inicio },
+            )
+            is Pantalla.Rechazo -> Aviso(
+                titulo = stringResource(p.mensaje.titulo),
+                explicacion = stringResource(p.mensaje.explicacion),
+                alReintentar = { pantalla = Pantalla.Escanear },
+                alVolver = { pantalla = Pantalla.Inicio },
+            )
+            Pantalla.YaCargado -> Aviso(
+                titulo = "Este tratamiento ya está en tu teléfono",
+                explicacion = "No se cargó de nuevo. Lo encuentras en la pantalla principal.",
+                alReintentar = null,
+                alVolver = { pantalla = Pantalla.Inicio },
+            )
+            is Pantalla.Entrevistar -> EntrevistaDeRutina(
+                inicial = p.entrevista,
+                alTerminar = { guardarRutina(RutinaGuardada(it, porDefecto = false), p.perfil) },
+                alOmitir = { guardarRutina(RutinaGuardada(Rutina.POR_DEFECTO, porDefecto = true), p.perfil) },
+            )
+            Pantalla.Perfiles -> PantallaDePerfiles(
+                perfiles = perfiles,
+                tratamientos = lista,
+                alGuardar = { nuevos ->
+                    almacenDePerfiles.guardar(nuevos)
+                    perfiles = almacenDePerfiles.leer()
+                },
+                alAjustarHorarios = { perfil ->
+                    pantalla = Pantalla.Entrevistar(rutinaDe(perfil)?.let { Entrevista.desde(it.rutina) } ?: Entrevista(), perfil)
+                },
+                alVolver = { pantalla = Pantalla.Inicio },
+            )
+            is Pantalla.Revisar -> RevisarPlan(
+                inicial = p.revision,
+                rutina = rutinaDe(p.tratamiento.perfil)?.rutina ?: Rutina.POR_DEFECTO,
+                alConfirmar = { programarAlarmas(p.tratamiento, it) },
+                alUsarPropuesto = { programarAlarmas(p.tratamiento, p.revision) },
+            )
+            Pantalla.Permisos -> PermisosDeAlarmas(
+                alListo = { programador.reprogramarGuardadas(); pantalla = Pantalla.Inicio },
+            )
+            Pantalla.Pruebas -> Column {
+                TextButton(onClick = { pantalla = Pantalla.Inicio }, modifier = Modifier.safeDrawingPadding()) { Text("← Volver") }
+                PruebaDeAlarmas(rutina) { pantalla = Pantalla.Entrevistar(rutina?.let { Entrevista.desde(it.rutina) } ?: Entrevista()) }
+            }
         }
-    }
+    } }
 }
 
 @Composable
@@ -359,7 +392,10 @@ private fun Inicio(
     alAbrirPrivacidad: () -> Unit,
     alAbrirVoz: () -> Unit,
     alAbrirAviso: () -> Unit,
+    alUsarModoSimple: () -> Unit,
+    alAbrirOpciones: () -> Unit,
 ) {
+    val simple = LocalModoSimple.current
     Marco("MiDosis") {
         if (tratamientos.isEmpty()) {
             Text("Te recordamos tus medicamentos a la hora que corresponde, aunque no tengas internet.")
@@ -387,20 +423,66 @@ private fun Inicio(
             ProximaToma(alRevisar = alRevisarPermisos)
             Text(LEYENDA, style = MaterialTheme.typography.bodySmall)
         }
-        Button(onClick = alCargar, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        Button(onClick = alCargar, modifier = Modifier.fillMaxWidth().heightIn(min = if (simple) 72.dp else 56.dp)) {
             Text(if (tratamientos.isEmpty()) "Cargar mi tratamiento" else "Cargar otro tratamiento")
         }
-        if (rutina != null) {
-            TextButton(onClick = alAjustarRutina) { Text("Ajustar mis horarios") }
-            if (rutina.porDefecto) Text("Usamos horarios habituales. Ajústalos para que las alarmas calcen con tu día.")
+        // En el modo simple, la pantalla principal es ver y cargar el tratamiento; lo demás
+        // queda a un toque, en «Más opciones» (HU-23).
+        if (simple) {
+            OutlinedButton(onClick = alAbrirOpciones, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
+                Text("Más opciones")
+            }
+        } else {
+            TextButton(onClick = alUsarModoSimple) { Text("Modo simple: letra más grande y una cosa a la vez") }
+            if (rutina != null) {
+                TextButton(onClick = alAjustarRutina) { Text("Ajustar mis horarios") }
+                if (rutina.porDefecto) Text("Usamos horarios habituales. Ajústalos para que las alarmas calcen con tu día.")
+            }
+            TextButton(onClick = alAbrirVoz) { Text("Lectura en voz alta") }
+            TextButton(onClick = alAbrirPerfiles) {
+                Text(if (perfiles.size > 1) "Personas en este teléfono (${perfiles.size})" else "¿Cuidas a otra persona? Agrega su perfil")
+            }
+            TextButton(onClick = alAbrirPrivacidad) { Text("Privacidad y mis datos") }
+            TextButton(onClick = alAbrirAviso) { Text("Uso, cuándo consultar y responsabilidad") }
+            if (BuildConfig.DEBUG) TextButton(onClick = alAbrirPruebas) { Text("Herramientas de prueba") }
         }
-        TextButton(onClick = alAbrirVoz) { Text("Lectura en voz alta") }
-        TextButton(onClick = alAbrirPerfiles) {
-            Text(if (perfiles.size > 1) "Personas en este teléfono (${perfiles.size})" else "¿Cuidas a otra persona? Agrega su perfil")
+    }
+}
+
+/**
+ * Lo que en el modo completo está en la pantalla principal, en botones grandes, uno bajo otro
+ * (HU-23). Aquí también se vuelve al modo completo.
+ */
+@Composable
+private fun Opciones(
+    perfiles: List<Perfil>,
+    rutina: RutinaGuardada?,
+    alAjustarRutina: () -> Unit,
+    alAbrirVoz: () -> Unit,
+    alAbrirPerfiles: () -> Unit,
+    alAbrirPrivacidad: () -> Unit,
+    alAbrirAviso: () -> Unit,
+    alAbrirPruebas: () -> Unit,
+    alUsarModoCompleto: () -> Unit,
+    alVolver: () -> Unit,
+) {
+    @Composable
+    fun Opcion(texto: String, alTocar: () -> Unit) {
+        OutlinedButton(onClick = alTocar, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
+            Text(texto, textAlign = TextAlign.Center)
         }
-        TextButton(onClick = alAbrirPrivacidad) { Text("Privacidad y mis datos") }
-        TextButton(onClick = alAbrirAviso) { Text("Uso, cuándo consultar y responsabilidad") }
-        if (BuildConfig.DEBUG) TextButton(onClick = alAbrirPruebas) { Text("Herramientas de prueba") }
+    }
+    Marco("Más opciones") {
+        if (rutina != null) Opcion("Ajustar mis horarios", alAjustarRutina)
+        Opcion("Lectura en voz alta", alAbrirVoz)
+        Opcion(if (perfiles.size > 1) "Personas en este teléfono" else "Agregar a otra persona", alAbrirPerfiles)
+        Opcion("Privacidad y mis datos", alAbrirPrivacidad)
+        Opcion("Uso, cuándo consultar y responsabilidad", alAbrirAviso)
+        if (BuildConfig.DEBUG) Opcion("Herramientas de prueba", alAbrirPruebas)
+        Button(onClick = alVolver, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)) { Text("Volver al inicio") }
+        // Lo que menos se usa, al final.
+        Text("El modo completo muestra todas las opciones en la pantalla principal, con letra normal.")
+        Opcion("Usar el modo completo", alUsarModoCompleto)
     }
 }
 
@@ -532,9 +614,27 @@ private fun Confirmacion(
         mutableStateOf(reemplaza?.perfil ?: perfiles.singleOrNull()?.id)
     }
     val delPerfil = perfiles.firstOrNull { it.id == elegido }.takeIf { perfiles.size > 1 }
+    val simple = LocalModoSimple.current
+    val porElegir = perfiles.size > 1 && reemplaza == null
+    // En el modo simple, elegir la persona es una pantalla aparte, antes de revisar (HU-23).
+    if (simple && porElegir && elegido == null) {
+        Marco("¿Para quién es este tratamiento?") {
+            perfiles.forEach { p ->
+                OutlinedButton(onClick = { elegido = p.id }, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)) {
+                    MarcaDePerfil(p)
+                }
+            }
+            OutlinedButton(onClick = alCancelar, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) { Text("No guardar") }
+        }
+        return
+    }
     Marco("Revisa tu tratamiento") {
         Text("Entregado por la farmacia ${carga.emisor}.")
-        if (perfiles.size > 1 && reemplaza == null) {
+        if (porElegir && simple) {
+            delPerfil?.let { MarcaDePerfil(it) }
+            TextButton(onClick = { elegido = null }) { Text("Es para otra persona") }
+        }
+        if (porElegir && !simple) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("¿Para quién es este tratamiento?", style = MaterialTheme.typography.titleMedium)
@@ -551,6 +651,8 @@ private fun Confirmacion(
                     }
                 }
             }
+        }
+        if (porElegir) {
             elegido?.let { e ->
                 Perfiles.principiosEnOtroPerfil(carga, e, tratamientos, perfiles).forEach { (principio, otro) ->
                     Text(
@@ -591,7 +693,7 @@ private fun Confirmacion(
         Button(
             onClick = { elegido?.let(alGuardar) },
             enabled = elegido != null,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = if (simple) 72.dp else 56.dp),
         ) { Text(delPerfil?.let { "Guardar para ${it.apodo}" } ?: "Guardar en mi teléfono") }
         if (elegido == null) Text("Elige para quién es antes de guardar.", style = MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick = alCancelar, modifier = Modifier.fillMaxWidth()) { Text("No guardar") }

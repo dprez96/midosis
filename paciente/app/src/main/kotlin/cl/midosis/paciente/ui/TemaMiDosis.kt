@@ -1,9 +1,13 @@
 package cl.midosis.paciente.ui
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 
 /**
  * Los colores de la aplicación, con contraste WCAG 2.1 AAA (RNF-19, criterio 1.4.6): todo texto
@@ -26,7 +30,39 @@ private val COLORES = lightColorScheme(
     onErrorContainer = Color(0xFF410E0B),
 )
 
+/** Si la pantalla se dibuja en modo simple (HU-23): menos opciones y una cosa a la vez. */
+internal val LocalModoSimple = staticCompositionLocalOf { false }
+
+/**
+ * Cuánto crece la letra en el modo simple. Se multiplica en sp, así que se suma al tamaño de
+ * letra que el paciente eligió en el teléfono, no lo reemplaza.
+ */
+private const val AMPLIACION = 1.3f
+
+private fun TextStyle.ampliado() = copy(fontSize = fontSize * AMPLIACION, lineHeight = lineHeight * AMPLIACION)
+
+private fun Typography.ampliada() = Typography(
+    displayLarge = displayLarge.ampliado(),
+    displayMedium = displayMedium.ampliado(),
+    displaySmall = displaySmall.ampliado(),
+    headlineLarge = headlineLarge.ampliado(),
+    headlineMedium = headlineMedium.ampliado(),
+    headlineSmall = headlineSmall.ampliado(),
+    titleLarge = titleLarge.ampliado(),
+    titleMedium = titleMedium.ampliado(),
+    titleSmall = titleSmall.ampliado(),
+    bodyLarge = bodyLarge.ampliado(),
+    bodyMedium = bodyMedium.ampliado(),
+    bodySmall = bodySmall.ampliado(),
+    labelLarge = labelLarge.ampliado(),
+    labelMedium = labelMedium.ampliado(),
+    labelSmall = labelSmall.ampliado(),
+)
+
 @Composable
-fun TemaMiDosis(contenido: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = COLORES, content = contenido)
+fun TemaMiDosis(simple: Boolean = false, contenido: @Composable () -> Unit) {
+    val tipografia = if (simple) Typography().ampliada() else Typography()
+    CompositionLocalProvider(LocalModoSimple provides simple) {
+        MaterialTheme(colorScheme = COLORES, typography = tipografia, content = contenido)
+    }
 }
