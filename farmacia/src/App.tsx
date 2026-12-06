@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { ApiDelMeson } from './api/cliente'
 import { CodigosEmitidos } from './emisiones/CodigosEmitidos'
 import { Correccion } from './emisiones/Correccion'
@@ -6,7 +6,7 @@ import type { CorreccionEnCurso } from './dominio/correccion'
 import { Demanda } from './demanda/Demanda'
 import { Exportacion } from './exportacion/Exportacion'
 import { Ayuda } from './ayuda/Ayuda'
-import { PantallaMeson } from './meson/PantallaMeson'
+import { PantallaMeson, type EstadoDeAtencion } from './meson/PantallaMeson'
 import { PantallaIngreso } from './sesion/PantallaIngreso'
 import { NOMBRE_DEL_ROL, type Perfil, type ServicioDeSesion } from './sesion/sesion'
 import { useSesion } from './sesion/useSesion'
@@ -74,6 +74,12 @@ function Secciones({
 }) {
   const [seccion, setSeccion] = useState<Seccion>('meson')
   const [correccion, setCorreccion] = useState<CorreccionEnCurso | null>(null)
+  const [estadoDelMeson, setEstadoDelMeson] = useState<EstadoDeAtencion>({ tipo: 'vacia' })
+  // Cambia al iniciar una corrección: el mesón parte con una atención vacía.
+  const [numeroDelMeson, setNumeroDelMeson] = useState(1)
+  // La referencia con que «Códigos emitidos» abre la corrección de un código.
+  const [referenciaACorregir, setReferenciaACorregir] = useState<string | null>(null)
+  const alCambiarEstado = useCallback((estado: EstadoDeAtencion) => setEstadoDelMeson(estado), [])
   return (
     <>
       <nav className="secciones" aria-label="Secciones">
@@ -91,7 +97,10 @@ function Secciones({
           <button
             type="button"
             aria-current={seccion === 'correccion' ? 'page' : undefined}
-            onClick={() => setSeccion('correccion')}
+            onClick={() => {
+              setReferenciaACorregir(null)
+              setSeccion('correccion')
+            }}
           >
             Corregir un tratamiento
           </button>
@@ -120,19 +129,37 @@ function Secciones({
       </nav>
       <div hidden={seccion !== 'meson'}>
         <PantallaMeson
+          key={numeroDelMeson}
           api={api}
           puedeGuardarPlantillas={esQf}
           correccion={correccion}
           alTerminarCorreccion={() => setCorreccion(null)}
           validar={validar}
+          alCambiarEstado={alCambiarEstado}
         />
       </div>
-      {seccion === 'emitidos' && <CodigosEmitidos api={api} />}
+      {seccion === 'emitidos' && (
+        <CodigosEmitidos
+          api={api}
+          alCorregir={
+            esQf
+              ? (referencia) => {
+                  setReferenciaACorregir(referencia)
+                  setSeccion('correccion')
+                }
+              : undefined
+          }
+        />
+      )}
       {seccion === 'correccion' && esQf && (
         <Correccion
+          key={referenciaACorregir ?? ''}
           api={api}
+          referenciaInicial={referenciaACorregir}
+          atencionEnCurso={estadoDelMeson.tipo === 'en-curso' ? estadoDelMeson.productos : null}
           alIniciar={(c) => {
             setCorreccion(c)
+            setNumeroDelMeson((n) => n + 1)
             setSeccion('meson')
           }}
         />

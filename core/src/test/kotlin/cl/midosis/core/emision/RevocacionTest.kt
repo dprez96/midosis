@@ -114,4 +114,35 @@ class RevocacionTest : PruebaIntegracion() {
             jsonPath("$[0].productos[0]") { value("Losartán 50 mg") }
         }
     }
+
+    @Test
+    fun `las emisiones recientes traen el detalle de cada código, sin datos del paciente`() {
+        val id = emitir().get("id").asString()
+        mvc.get("/api/emisiones/recientes") { header("Authorization", "Bearer ${token("13123")}") }.andExpect {
+            status { isOk() }
+            jsonPath("$[0].detalle[0].nombre") { value("Losartán 50 mg") }
+            jsonPath("$[0].detalle[0].duracionIndicadaDias") { value(30) }
+            jsonPath("$[0].detalle[0].coberturaDias") { value(30) }
+            jsonPath("$[0].detalle[0].unidadesEntregadas") { value(30.0) }
+            jsonPath("$[0].emitidaPorUsted") { value(true) }
+            jsonPath("$[0].validada") { value(false) }
+            jsonPath("$[0].codigoCortoDisponible") { value(true) }
+            jsonPath("$[0].corregidaPor") { doesNotExist() }
+        }
+        mvc.get("/api/emisiones/recientes") { header("Authorization", "Bearer ${token("13123", sujeto = "otro-usuario")}") }
+            .andExpect { jsonPath("$[0].emitidaPorUsted") { value(false) } }
+        revocar(id).andExpect { status { isOk() } }
+        mvc.get("/api/emisiones/recientes") { header("Authorization", "Bearer ${token("13123")}") }.andExpect {
+            jsonPath("$[0].motivoRevocacion") { value("Posología mal transcrita") }
+            jsonPath("$[0].codigoCortoDisponible") { value(false) }
+        }
+    }
+
+    @Test
+    fun `un código corto ya canjeado deja de figurar como disponible`() {
+        val emitido = emitir()
+        canjear(emitido).andExpect { status { isOk() } }
+        mvc.get("/api/emisiones/recientes") { header("Authorization", "Bearer ${token("13123")}") }
+            .andExpect { jsonPath("$[0].codigoCortoDisponible") { value(false) } }
+    }
 }

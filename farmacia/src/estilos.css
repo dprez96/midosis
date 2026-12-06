@@ -620,3 +620,46 @@ html.imprimiendo .lineas-comprobante {
 html.imprimiendo .comprobante .no-imprimir {
   display: none !important;
 }
+
+/* ---------------------------------------------------------------- códigos emitidos */
+
+.etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.4rem 0 0;
+}
+
+.etiquetas:empty {
+  display: none;
+}
+
+.etiqueta {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  color: var(--info-texto);
+  background: var(--info-fondo);
+}
+
+.etiqueta-exito {
+  color: var(--exito-texto);
+  background: var(--exito-fondo);
+}
+
+.etiqueta-error {
+  color: var(--error-texto);
+  background: var(--error-fondo);
+}
+
+.detalle-emision {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--borde);
+}
+
+.detalle-emision ul {
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+}
