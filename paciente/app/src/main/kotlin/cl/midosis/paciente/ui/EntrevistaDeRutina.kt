@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,6 +44,15 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun EntrevistaDeRutina(inicial: Entrevista, alTerminar: (Rutina) -> Unit, alOmitir: () -> Unit) {
     var e by remember { mutableStateOf(inicial) }
+    // En el modo simple las comidas van una por pantalla (HU-23): 0 desayuno, 1 almuerzo, 2 cena.
+    val simple = LocalModoSimple.current
+    var comida by remember { mutableIntStateOf(0) }
+    val total = Paso.entries.size + if (simple) 2 else 0
+    val numero = when {
+        !simple || e.paso.ordinal < Paso.COMIDAS.ordinal -> e.paso.numero
+        e.paso == Paso.COMIDAS -> e.paso.numero + comida
+        else -> e.paso.numero + 2
+    }
 
     Column(
         modifier = Modifier
@@ -51,14 +61,29 @@ fun EntrevistaDeRutina(inicial: Entrevista, alTerminar: (Rutina) -> Unit, alOmit
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Paso ${e.paso.numero} de ${Paso.entries.size}", style = MaterialTheme.typography.labelLarge)
+        Text("Paso $numero de $total", style = MaterialTheme.typography.labelLarge)
 
         when (e.paso) {
             Paso.DESPERTAR -> {
                 Titulo("¿A qué hora te levantas habitualmente?")
                 SelectorDeHora("Me levanto a las", e.despertar) { e = e.mover(Hora.DESPERTAR, it) }
             }
-            Paso.COMIDAS -> {
+            Paso.COMIDAS -> if (simple) {
+                when (comida) {
+                    0 -> {
+                        Titulo("¿A qué hora tomas desayuno?")
+                        SelectorDeHora("Desayuno", e.desayuno) { e = e.mover(Hora.DESAYUNO, it) }
+                    }
+                    1 -> {
+                        Titulo("¿A qué hora almuerzas?")
+                        SelectorDeHora("Almuerzo", e.almuerzo) { e = e.mover(Hora.ALMUERZO, it) }
+                    }
+                    else -> {
+                        Titulo("¿A qué hora cenas?")
+                        SelectorDeHora("Cena", e.cena) { e = e.mover(Hora.CENA, it) }
+                    }
+                }
+            } else {
                 Titulo("¿A qué hora comes?")
                 SelectorDeHora("Desayuno", e.desayuno) { e = e.mover(Hora.DESAYUNO, it) }
                 SelectorDeHora("Almuerzo", e.almuerzo) { e = e.mover(Hora.ALMUERZO, it) }
@@ -93,13 +118,29 @@ fun EntrevistaDeRutina(inicial: Entrevista, alTerminar: (Rutina) -> Unit, alOmit
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
             if (e.paso != Paso.DESPERTAR) {
-                OutlinedButton(onClick = { e = e.anterior() }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
+                OutlinedButton(onClick = {
+                    when {
+                        simple && e.paso == Paso.COMIDAS && comida > 0 -> comida--
+                        else -> {
+                            // Al volver a las comidas se entra por la última, la cena.
+                            if (e.paso == Paso.ACOSTARSE) comida = 2
+                            e = e.anterior()
+                        }
+                    }
+                }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
                     Text("Atrás")
                 }
             }
             Button(
                 onClick = {
-                    if (e.paso == Paso.RESUMEN) e.rutina()?.let(alTerminar) else e = e.siguiente()
+                    when {
+                        e.paso == Paso.RESUMEN -> e.rutina()?.let(alTerminar)
+                        simple && e.paso == Paso.COMIDAS && comida < 2 -> comida++
+                        else -> {
+                            if (e.paso == Paso.DESPERTAR) comida = 0
+                            e = e.siguiente()
+                        }
+                    }
                 },
                 enabled = e.problema == null,
                 modifier = Modifier.weight(1f).heightIn(min = 56.dp),

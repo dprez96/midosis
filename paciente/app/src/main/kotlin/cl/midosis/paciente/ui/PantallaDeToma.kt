@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import cl.midosis.paciente.ajustes.AlmacenDeModoSimple
 import cl.midosis.paciente.alarmas.ReceptorDeAlarma
 import cl.midosis.paciente.alarmas.ReceptorDeRespuesta
 import cl.midosis.paciente.alarmas.Respuesta
@@ -47,9 +48,10 @@ class PantallaDeToma : ComponentActivity() {
         val lineas = intent.getStringArrayExtra(ReceptorDeAlarma.EXTRA_LINEAS)?.toList().orEmpty()
         val perfil = intent.getStringExtra(ReceptorDeAlarma.EXTRA_PERFIL).orEmpty()
         val delPerfil = runCatching { AlmacenDePerfiles(this).paraAviso(perfil) }.getOrNull()
+        val simple = AlmacenDeModoSimple(this).activo()
 
         setContent {
-            TemaMiDosis {
+            TemaMiDosis(simple) {
                 Surface(Modifier.fillMaxSize()) {
                     Toma(programada, lineas, delPerfil) { respuesta ->
                         ReceptorDeRespuesta.responder(this, id, programada, lineas, respuesta, perfil)
@@ -71,7 +73,9 @@ private fun Toma(programada: Long, lineas: List<String>, perfil: Perfil?, alResp
         perfil?.let { MarcaDePerfil(it, grande = true) }
         Text(
             if (lineas.size > 1) "Hora de tus medicamentos" else "Hora de tu medicamento",
-            style = MaterialTheme.typography.headlineLarge,
+            // En el modo simple toda la letra crece; el título un poco menos, para que los
+            // medicamentos y los botones quepan sin desplazar la pantalla (HU-23).
+            style = if (LocalModoSimple.current) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge,
         )
         Text(
             "Programada para las ${Instant.ofEpochMilli(programada).atZone(ZoneId.systemDefault()).format(HORA)}",

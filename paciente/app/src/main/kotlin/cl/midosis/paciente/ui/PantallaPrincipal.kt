@@ -22,7 +22,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,11 +56,8 @@ import java.time.format.DateTimeFormatter
 class PantallaPrincipal : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            TemaMiDosis {
-                Surface { AppPaciente() }
-            }
-        }
+        // El tema lo pone AppPaciente: depende del modo simple, que se cambia desde la aplicación.
+        setContent { AppPaciente() }
     }
 }
 
