@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Paleta de MiDosis (docs/marca/README.md). -->
+<resources>
+    <color name="petroleo">#0E5C6E</color>
+    <color name="verde">#2E9E5B</color>
+</resources>

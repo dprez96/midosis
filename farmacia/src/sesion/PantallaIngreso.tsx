@@ -27,6 +27,7 @@ export function PantallaIngreso({ iniciar }: Props) {
   return (
     <main className="ingreso">
       <form className="tarjeta" onSubmit={enviar} aria-labelledby="titulo-ingreso">
+        <img className="isotipo" src="/isotipo.svg" alt="" width={56} height={56} />
         <h1 id="titulo-ingreso">MiDosis · Farmacia</h1>
         <p className="secundario">Ingrese con su cuenta del punto de dispensación.</p>
 
