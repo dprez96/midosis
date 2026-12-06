@@ -58,7 +58,7 @@ fun PantallaDePerfiles(
         Modifier.safeDrawingPadding().padding(20.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Personas en este teléfono", style = MaterialTheme.typography.headlineMedium)
+        TituloDePantalla("Personas en este teléfono")
         Text(
             "Si cuidas a otras personas, cada una tiene su perfil con su color. Al cargar un código eliges para quién es, " +
                 "y cada alarma dice de quién es la toma.",

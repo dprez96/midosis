@@ -156,7 +156,7 @@ fun EntrevistaDeRutina(inicial: Entrevista, alTerminar: (Rutina) -> Unit, alOmit
 
 @Composable
 private fun Titulo(texto: String) {
-    Text(texto, style = MaterialTheme.typography.headlineSmall)
+    TituloDePantalla(texto)
 }
 
 /**

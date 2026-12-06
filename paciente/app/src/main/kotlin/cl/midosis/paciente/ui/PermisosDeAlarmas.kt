@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -57,7 +58,7 @@ fun PermisosDeAlarmas(alListo: () -> Unit) {
         Modifier.safeDrawingPadding().padding(20.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text(d.titulo, style = MaterialTheme.typography.headlineMedium)
+        TituloDePantalla(d.titulo)
         Text(d.explicacion)
         if (!d.notificaciones) {
             Ajuste("Sin este permiso la alarma no se ve ni suena.", "Permitir notificaciones") {
@@ -134,10 +135,28 @@ fun ProximaToma(alRevisar: () -> Unit) {
         return
     }
     proxima?.let {
-        Text(
-            "Próxima toma: ${Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(FECHA_Y_HORA)}",
-            style = MaterialTheme.typography.titleMedium,
-        )
+        Card(
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            androidx.compose.foundation.layout.Row(
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.padding(16.dp).semantics(mergeDescendants = true) { },
+            ) {
+                IconoEnCirculo(cl.midosis.paciente.R.drawable.ic_reloj)
+                Column {
+                    Text("Próxima toma", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Text(
+                        Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(FECHA_Y_HORA),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
+            }
+        }
     }
 }
 

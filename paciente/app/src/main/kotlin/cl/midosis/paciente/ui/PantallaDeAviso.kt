@@ -36,7 +36,7 @@ fun PantallaDeAviso(alEntender: (() -> Unit)?, alVolver: (() -> Unit)?) {
         Modifier.safeDrawingPadding().padding(20.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text(AvisoDeUso.TITULO, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+        TituloDePantalla(AvisoDeUso.TITULO)
         Text(AvisoDeUso.INTRODUCCION)
 
         AvisoDeUso.SECCIONES.forEach { s ->
