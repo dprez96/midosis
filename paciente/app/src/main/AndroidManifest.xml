@@ -34,6 +34,8 @@
         android:name=".AplicacionMiDosis"
         android:allowBackup="false"
         android:networkSecurityConfig="@xml/red"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/nombre_app"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">

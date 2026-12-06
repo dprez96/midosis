@@ -14,9 +14,12 @@ import androidx.compose.ui.graphics.Color
  * 7:1 (texto sobre la superficie, 9,1:1 el secundario y 7,2:1 sobre las tarjetas).
  */
 private val COLORES = lightColorScheme(
-    // Con blanco encima: 9,3:1. Sobre el contenedor secundario: 7,1:1.
-    primary = Color(0xFF4F378B),
+    // El petróleo de la marca en su tono para texto (docs/marca/README.md). Con blanco encima:
+    // 9,0:1. Sobre el contenedor secundario, un verde muy claro de la marca: 7,6:1.
+    primary = Color(0xFF0B4F5E),
     onPrimary = Color.White,
+    secondaryContainer = Color(0xFFDDEFE4),
+    onSecondaryContainer = Color(0xFF0F3D22),
     // Sobre la superficie: 8,9:1; sobre su contenedor: 7,2:1.
     error = Color(0xFF8C1D18),
     onError = Color.White,

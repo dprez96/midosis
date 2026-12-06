@@ -1,6 +1,6 @@
 /*
  * Accesibilidad WCAG 2.1 AAA (RNF-19). Todo texto tiene contraste de 7:1 o más contra su fondo
- * (1.4.6): el primario llega a 8,9:1 con blanco y el secundario a 8,3:1 sobre el fondo. Los
+ * (1.4.6): el primario (petróleo de la marca, docs/marca) llega a 9:1 con blanco y el secundario a 8,3:1 sobre el fondo. Los
  * controles miden al menos 44 px (2.5.5), las líneas no pasan de unos 75 caracteres y los
  * párrafos se separan una vez y media el interlineado (1.4.8).
  */
@@ -10,12 +10,14 @@
   --texto: #1b2430;
   --secundario: #404a59;
   --borde: #d3d9e1;
-  --primario: #094a8c;
-  --primario-oscuro: #063a6e;
+  --primario: #0b4f5e;
+  --marca: #0e5c6e;
+  --marca-acento: #2e9e5b;
+  --primario-oscuro: #083a46;
   --exito-fondo: #e6f5eb;
   --exito-texto: #0f5a2e;
-  --info-fondo: #e8f1fb;
-  --info-texto: #0b3d75;
+  --info-fondo: #e4f1f3;
+  --info-texto: #083a46;
   --error-fondo: #fdecea;
   --error-texto: #8a1c12;
   --advertencia-fondo: #fff4e0;
@@ -119,12 +121,20 @@ p + p {
   gap: 12px;
   padding: 12px 24px;
   background: var(--superficie);
-  border-bottom: 1px solid var(--borde);
+  border-bottom: 3px solid var(--marca-acento);
 }
 
 .marca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   font-weight: 700;
   color: var(--primario);
+}
+
+.isotipo {
+  display: block;
+  margin-bottom: 8px;
 }
 
 .contenido {

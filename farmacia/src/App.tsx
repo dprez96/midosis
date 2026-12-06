@@ -147,7 +147,10 @@ function Secciones({
 function Encabezado({ perfil, cerrar }: { perfil: Perfil; cerrar: () => Promise<void> }) {
   return (
     <header className="encabezado">
-      <p className="marca">MiDosis · Farmacia</p>
+      <p className="marca">
+        <img src="/isotipo.svg" alt="" width={32} height={32} />
+        MiDosis · Farmacia
+      </p>
       <div className="fila">
         <p className="secundario">
           {perfil.correo}
