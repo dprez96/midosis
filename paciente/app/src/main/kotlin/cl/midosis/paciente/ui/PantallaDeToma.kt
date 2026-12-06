@@ -2,6 +2,8 @@ package cl.midosis.paciente.ui
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,6 +22,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cl.midosis.paciente.ajustes.AlmacenDeModoSimple
 import cl.midosis.paciente.alarmas.ReceptorDeAlarma
@@ -50,12 +61,22 @@ class PantallaDeToma : ComponentActivity() {
         val delPerfil = runCatching { AlmacenDePerfiles(this).paraAviso(perfil) }.getOrNull()
         val simple = AlmacenDeModoSimple(this).activo()
 
+        // La franja del encabezado es petróleo: los íconos de la barra de estado, en blanco.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+        )
         setContent {
             TemaMiDosis(simple) {
                 Surface(Modifier.fillMaxSize()) {
-                    Toma(programada, lineas, delPerfil) { respuesta ->
-                        ReceptorDeRespuesta.responder(this, id, programada, lineas, respuesta, perfil)
-                        finish()
+                    Column(Modifier.fillMaxSize()) {
+                        EncabezadoMiDosis()
+                        Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
+                            Toma(programada, lineas, delPerfil) { respuesta ->
+                                ReceptorDeRespuesta.responder(this@PantallaDeToma, id, programada, lineas, respuesta, perfil)
+                                finish()
+                            }
+                        }
                     }
                 }
             }
@@ -76,15 +97,16 @@ private fun Toma(programada: Long, lineas: List<String>, perfil: Perfil?, alResp
             // En el modo simple toda la letra crece; el título un poco menos, para que los
             // medicamentos y los botones quepan sin desplazar la pantalla (HU-23).
             style = if (LocalModoSimple.current) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.semantics { heading() },
         )
         Text(
             "Programada para las ${Instant.ofEpochMilli(programada).atZone(ZoneId.systemDefault()).format(HORA)}",
             style = MaterialTheme.typography.titleMedium,
         )
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                lineas.forEach { Text(it, style = MaterialTheme.typography.titleLarge) }
-            }
+        TarjetaConFranja {
+            lineas.forEach { NombreDeMedicamento(it, grande = true) }
         }
         Button(onClick = { alResponder(Respuesta.TOMADA) }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
             Text("Tomé", style = MaterialTheme.typography.titleLarge)

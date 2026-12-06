@@ -10,25 +10,47 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 
 /**
- * Los colores de la aplicación, con contraste WCAG 2.1 AAA (RNF-19, criterio 1.4.6): todo texto
- * llega al menos a 7:1 contra su fondo. Los de Material por omisión se quedan en 6,4:1 (primario
- * con blanco) y 6,4:1 (error sobre la superficie), suficientes para AA pero no para AAA.
+ * Los colores de la aplicación, con la paleta de la marca (docs/marca/README.md) y contraste
+ * WCAG 2.1 AAA (RNF-19, criterio 1.4.6): todo texto llega al menos a 7:1 contra su fondo.
  *
- * Solo se cambian los colores que llevan texto; el resto queda como en Material, que ya pasa
- * 7:1 (texto sobre la superficie, 9,1:1 el secundario y 7,2:1 sobre las tarjetas).
+ * - Petróleo: lo principal, botones y nombres de medicamento. Con blanco encima, 9,0:1.
+ * - Verde: lo secundario y la decoración. Para texto se usa su tono oscuro (7,6:1 sobre blanco);
+ *   el verde de la marca (#2E9E5B) solo en franjas e íconos, nunca para texto.
+ * - Fondo apenas teñido de petróleo, para que las tarjetas blancas se distingan.
  */
 private val COLORES = lightColorScheme(
-    // El petróleo de la marca en su tono para texto (docs/marca/README.md). Con blanco encima:
-    // 9,0:1. Sobre el contenedor secundario, un verde muy claro de la marca: 7,6:1.
     primary = Color(0xFF0B4F5E),
     onPrimary = Color.White,
+    primaryContainer = Color(0xFFD6EBEF),
+    onPrimaryContainer = Color(0xFF062F38),
+    secondary = Color(0xFF1B5E38),
+    onSecondary = Color.White,
+    // Sobre el contenedor secundario, el verde muy oscuro: 10:1.
     secondaryContainer = Color(0xFFDDEFE4),
     onSecondaryContainer = Color(0xFF0F3D22),
+    tertiary = Color(0xFF2E9E5B),
+    background = Color(0xFFF4F8F8),
+    onBackground = Color(0xFF161D1E),
+    surface = Color(0xFFF4F8F8),
+    onSurface = Color(0xFF161D1E),
+    surfaceVariant = Color(0xFFDEE7E8),
+    // Texto secundario: 7,2:1 sobre la variante más oscura de la superficie.
+    onSurfaceVariant = Color(0xFF3F4A4C),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF0F5F5),
+    surfaceContainer = Color(0xFFEAF1F2),
+    surfaceContainerHigh = Color(0xFFE4ECED),
+    surfaceContainerHighest = Color(0xFFDEE7E8),
+    outline = Color(0xFF6F797B),
+    outlineVariant = Color(0xFFBFC8CA),
     // Sobre la superficie: 8,9:1; sobre su contenedor: 7,2:1.
     error = Color(0xFF8C1D18),
     onError = Color.White,
     onErrorContainer = Color(0xFF410E0B),
 )
+
+/** El verde de la marca, para franjas e íconos: nunca para texto (3,3:1 con blanco). */
+internal val VERDE_DE_MARCA = Color(0xFF2E9E5B)
 
 /** Si la pantalla se dibuja en modo simple (HU-23): menos opciones y una cosa a la vez. */
 internal val LocalModoSimple = staticCompositionLocalOf { false }

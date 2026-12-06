@@ -53,17 +53,19 @@ fun RevisarPlan(inicial: RevisionDelPlan, rutina: Rutina, alConfirmar: (Revision
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (!ajustando) {
-            Text("Tus alarmas", style = MaterialTheme.typography.headlineMedium)
+            TituloDePantalla("Tus alarmas")
             Text("Sonarán a estas horas. Las elegimos según tus horarios.")
             revision.planes.forEachIndexed { i, p ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(p.etiqueta, style = MaterialTheme.typography.titleLarge)
-                        Text(p.dosis)
-                        revision.visibles(i).forEach { t ->
-                            val momento = p.plan.tomas[t]
-                            Text("${dia(momento.toLocalDate())}, ${momento.format(HORA)}", style = MaterialTheme.typography.titleMedium)
-                        }
+                TarjetaConFranja {
+                    NombreDeMedicamento(p.etiqueta)
+                    Text(p.dosis)
+                    revision.visibles(i).forEach { t ->
+                        val momento = p.plan.tomas[t]
+                        Etiqueta(
+                            "${dia(momento.toLocalDate())}, ${momento.format(HORA)}",
+                            fondo = MaterialTheme.colorScheme.secondaryContainer,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
                     }
                 }
             }
@@ -76,14 +78,14 @@ fun RevisarPlan(inicial: RevisionDelPlan, rutina: Rutina, alConfirmar: (Revision
                 Text("Cambiar las horas")
             }
         } else {
-            Text("Revisa las horas de tus tomas", style = MaterialTheme.typography.headlineMedium)
+            TituloDePantalla("Revisa las horas de tus tomas")
             Text("Las propusimos según tus horarios. Si no te acomodan, muévelas antes de activar las alarmas.")
             Text("Al mover una toma se mueven todas las de ese medicamento, para que el tiempo entre ellas no cambie.")
 
             revision.planes.forEachIndexed { i, p ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(p.etiqueta, style = MaterialTheme.typography.titleLarge)
+                TarjetaConFranja {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NombreDeMedicamento(p.etiqueta)
                         Text(p.dosis)
                         revision.visibles(i).forEach { t ->
                             HoraDeToma(p.plan.tomas[t], p.etiqueta) { minutos ->

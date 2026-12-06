@@ -8,6 +8,8 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -56,6 +58,11 @@ import java.time.format.DateTimeFormatter
 class PantallaPrincipal : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // La franja del encabezado es petróleo: los íconos de la barra de estado, en blanco.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+        )
         // El tema lo pone AppPaciente: depende del modo simple, que se cambia desde la aplicación.
         setContent { AppPaciente() }
     }
@@ -116,7 +123,7 @@ internal fun PruebaDeAlarmas(rutina: RutinaGuardada?, alAjustarRutina: () -> Uni
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Prueba de alarmas", style = MaterialTheme.typography.headlineMedium)
+        TituloDePantalla("Prueba de alarmas")
 
         Estado(
             titulo = "Notificaciones",

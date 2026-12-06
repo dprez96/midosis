@@ -35,7 +35,7 @@ fun Privacidad(alBorrar: () -> Unit, alVolver: () -> Unit) {
         Modifier.safeDrawingPadding().padding(20.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Privacidad y mis datos", style = MaterialTheme.typography.headlineMedium)
+        TituloDePantalla("Privacidad y mis datos")
         Text("MiDosis guarda en este teléfono, cifrados, tus tratamientos, tus horarios y lo que respondes a cada recordatorio.")
         Text("Nada de eso se envía a la farmacia ni a nadie: MiDosis no tiene una copia.")
         Text("Puedes borrarlo todo cuando quieras, sin dar un motivo y sin internet. Se borran también tus alarmas.")

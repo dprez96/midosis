@@ -49,7 +49,7 @@ fun LecturaEnVozAlta(alVolver: () -> Unit) {
         Modifier.safeDrawingPadding().padding(20.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Lectura en voz alta", style = MaterialTheme.typography.headlineMedium)
+        TituloDePantalla("Lectura en voz alta")
         Text("Cuando suene una toma, el teléfono leerá en voz alta el medicamento, la dosis y cómo tomarlo.")
         Text("Funciona sin internet, con la voz del teléfono.")
         Text("Ten en cuenta que quienes estén cerca escucharán el nombre de tus medicamentos.")

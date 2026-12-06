@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El isotipo de MiDosis (docs/marca/isotipo.svg), para el encabezado de la aplicación. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <path
+        android:fillColor="#0E5C6E"
+        android:pathData="M14,0H50A14,14 0,0 1,64 14V50A14,14 0,0 1,50 64H14A14,14 0,0 1,0 50V14A14,14 0,0 1,14 0Z" />
+    <group
+        android:pivotX="32"
+        android:pivotY="32"
+        android:rotation="-40">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M21,23H43A9,9 0,0 1,43 41H21A9,9 0,0 1,21 23Z" />
+        <path
+            android:fillColor="#2E9E5B"
+            android:pathData="M32,23H43A9,9 0,0 1,43 41H32Z" />
+    </group>
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M40,47a7,7 0,1 0,14 0a7,7 0,1 0,-14 0Z" />
+    <path
+        android:pathData="M47,43.5V47.3L49.6,48.9"
+        android:strokeWidth="1.8"
+        android:strokeColor="#0E5C6E"
+        android:strokeLineCap="round" />
+</vector>

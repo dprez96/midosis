@@ -77,6 +77,20 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.font.FontWeight
+import cl.midosis.paciente.R
 import androidx.compose.ui.text.style.TextAlign
 
 /** Dónde está el paciente dentro de la aplicación. */
@@ -240,7 +254,11 @@ fun AppPaciente() {
     }
 
     // El modo simple cambia la letra de toda la aplicación (HU-23).
-    TemaMiDosis(simple) { Surface {
+    TemaMiDosis(simple) { Surface(Modifier.fillMaxSize()) { Column(Modifier.fillMaxSize()) {
+        // El encabezado con el logo va en todas las pantallas y ocupa el borde superior: las
+        // pantallas ya no reservan ese espacio.
+        EncabezadoMiDosis()
+        Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
         when (val p = pantalla) {
             Pantalla.Inicio -> Inicio(
                 tratamientos = lista,
@@ -374,7 +392,8 @@ fun AppPaciente() {
                 PruebaDeAlarmas(rutina) { pantalla = Pantalla.Entrevistar(rutina?.let { Entrevista.desde(it.rutina) } ?: Entrevista()) }
             }
         }
-    } }
+        }
+    } } }
 }
 
 @Composable
@@ -396,11 +415,11 @@ private fun Inicio(
     alAbrirOpciones: () -> Unit,
 ) {
     val simple = LocalModoSimple.current
-    Marco("MiDosis") {
+    Marco(null) {
         if (tratamientos.isEmpty()) {
-            Text("Te recordamos tus medicamentos a la hora que corresponde, aunque no tengas internet.")
-            Text("No necesitas crear una cuenta ni dar tu nombre: todo queda en tu teléfono.")
+            Bienvenida()
         } else {
+            TituloDePantalla("Tus medicamentos")
             val hoy = LocalDate.now()
             // De cada medicamento, solo el último tramo cargado; los anteriores quedan guardados
             // con su historial (HU-21).
@@ -433,18 +452,26 @@ private fun Inicio(
                 Text("Más opciones")
             }
         } else {
-            TextButton(onClick = alUsarModoSimple) { Text("Modo simple: letra más grande y una cosa a la vez") }
-            if (rutina != null) {
-                TextButton(onClick = alAjustarRutina) { Text("Ajustar mis horarios") }
-                if (rutina.porDefecto) Text("Usamos horarios habituales. Ajústalos para que las alarmas calcen con tu día.")
+            if (rutina?.porDefecto == true) {
+                Text("Usamos horarios habituales. Ajústalos para que las alarmas calcen con tu día.")
             }
-            TextButton(onClick = alAbrirVoz) { Text("Lectura en voz alta") }
-            TextButton(onClick = alAbrirPerfiles) {
-                Text(if (perfiles.size > 1) "Personas en este teléfono (${perfiles.size})" else "¿Cuidas a otra persona? Agrega su perfil")
-            }
-            TextButton(onClick = alAbrirPrivacidad) { Text("Privacidad y mis datos") }
-            TextButton(onClick = alAbrirAviso) { Text("Uso, cuándo consultar y responsabilidad") }
-            if (BuildConfig.DEBUG) TextButton(onClick = alAbrirPruebas) { Text("Herramientas de prueba") }
+            GrupoDeOpciones(
+                "Para ti",
+                listOfNotNull(
+                    "Modo simple: letra más grande y una cosa a la vez" to alUsarModoSimple,
+                    rutina?.let { "Ajustar mis horarios" to alAjustarRutina },
+                    "Lectura en voz alta" to alAbrirVoz,
+                    (if (perfiles.size > 1) "Personas en este teléfono (${perfiles.size})" else "¿Cuidas a otra persona? Agrega su perfil") to alAbrirPerfiles,
+                ),
+            )
+            GrupoDeOpciones(
+                "Ayuda y privacidad",
+                listOfNotNull(
+                    "Privacidad y mis datos" to alAbrirPrivacidad,
+                    "Uso, cuándo consultar y responsabilidad" to alAbrirAviso,
+                    ("Herramientas de prueba" to alAbrirPruebas).takeIf { BuildConfig.DEBUG },
+                ),
+            )
         }
     }
 }
@@ -492,15 +519,30 @@ private fun Opciones(
  */
 @Composable
 private fun TarjetaDeMedicamento(r: Resumen, tramo: Int = 1) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(r.etiqueta, style = MaterialTheme.typography.titleLarge)
-            if (tramo > 1) Text("Retiro número $tramo de este tratamiento", style = MaterialTheme.typography.bodyMedium)
-            Text("Tratamiento indicado: ${dias(r.indicadoDias.toLong())}", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Lo que retiraste alcanza hasta el ${r.alcanzaHasta.format(FECHA)} (${dias(r.cubiertoDias.toLong())})",
-                style = MaterialTheme.typography.titleMedium,
-            )
+    val alerta = r.estado == Resumen.Estado.VOLVER_PRONTO || r.estado == Resumen.Estado.SE_ACABO
+    // La franja se pone roja cuando hay que volver a la farmacia; el texto lo dice igual,
+    // el color nunca va solo.
+    TarjetaConFranja(franja = if (alerta) MaterialTheme.colorScheme.error else VERDE_DE_MARCA) {
+            NombreDeMedicamento(r.etiqueta)
+            if (tramo > 1) {
+                Text(
+                    "Retiro número $tramo de este tratamiento",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            val indicado = dias(r.indicadoDias.toLong())
+            val alcanza = "${r.alcanzaHasta.format(FECHA)} (${dias(r.cubiertoDias.toLong())})"
+            // Con la letra grande del modo simple, los dos datos uno bajo otro.
+            if (LocalModoSimple.current) {
+                Dato("Tratamiento indicado", indicado)
+                Dato("Lo que retiraste alcanza hasta el", alcanza)
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Box(Modifier.weight(1f)) { Dato("Tratamiento indicado", indicado) }
+                    Box(Modifier.weight(1f)) { Dato("Lo que retiraste alcanza hasta el", alcanza) }
+                }
+            }
             val estado = when (r.estado) {
                 Resumen.Estado.COMPLETO -> "Con lo que retiraste completas el tratamiento indicado."
                 Resumen.Estado.AL_DIA -> "Te quedan ${dias(r.quedanDias)} de medicamento."
@@ -509,13 +551,35 @@ private fun TarjetaDeMedicamento(r: Resumen, tramo: Int = 1) {
                 Resumen.Estado.SE_ACABO ->
                     "Se te acabó el ${r.alcanzaHasta.format(FECHA)}. Tu tratamiento sigue: retira lo que falta en la farmacia."
             }
-            Text(
+            Etiqueta(
                 estado,
-                color = if (r.estado == Resumen.Estado.VOLVER_PRONTO || r.estado == Resumen.Estado.SE_ACABO) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
+                fondo = if (alerta) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
+                color = if (alerta) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+    }
+}
+
+/** Sin tratamientos todavía: el logo grande y qué hace la aplicación, sobre verde claro. */
+@Composable
+private fun Bienvenida() {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Image(painterResource(R.drawable.isotipo), contentDescription = null, modifier = Modifier.size(64.dp))
+            Text(
+                "Te recordamos tus medicamentos a la hora que corresponde",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text("Aunque no tengas internet.", color = MaterialTheme.colorScheme.onSecondaryContainer)
+            Text(
+                "No necesitas crear una cuenta ni dar tu nombre: todo queda en tu teléfono.",
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
         }
     }
@@ -679,14 +743,12 @@ private fun Confirmacion(
             }
         }
         carga.productos.forEach { p ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    // El apodo y el color junto a cada medicamento (HU-31).
-                    delPerfil?.let { MarcaDePerfil(it) }
-                    Text(p.etiqueta, style = MaterialTheme.typography.titleMedium)
-                    Text("${p.dosis}, ${describirIntervalo(p.intervalo)}")
-                    p.nota?.let { Text(it) }
-                }
+            TarjetaConFranja {
+                // El apodo y el color junto a cada medicamento (HU-31).
+                delPerfil?.let { MarcaDePerfil(it) }
+                NombreDeMedicamento(p.etiqueta)
+                Text("${p.dosis}, ${describirIntervalo(p.intervalo)}", style = MaterialTheme.typography.titleMedium)
+                p.nota?.let { Text(it) }
             }
         }
         Text(LEYENDA, style = MaterialTheme.typography.bodySmall)
@@ -726,12 +788,13 @@ private fun CodigoDePrueba(alGenerar: (String) -> Unit) {
 }
 
 @Composable
-private fun Marco(titulo: String, contenido: @Composable () -> Unit) {
+private fun Marco(titulo: String?, contenido: @Composable () -> Unit) {
     Column(
         modifier = Modifier.safeDrawingPadding().padding(20.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text(titulo, style = MaterialTheme.typography.headlineMedium)
+        // En la pantalla principal el encabezado ya dice «MiDosis»: no se repite.
+        titulo?.let { TituloDePantalla(it) }
         contenido()
     }
 }
