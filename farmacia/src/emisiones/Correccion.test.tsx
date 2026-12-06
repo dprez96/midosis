@@ -62,6 +62,33 @@ describe('Correccion', () => {
     })
   })
 
+  it('avisa antes de descartar una atención del mesón que no tiene código', async () => {
+    const usuario = userEvent.setup()
+    const alIniciar = vi.fn()
+    render(<Correccion api={apiFalsa([cargada])} alIniciar={alIniciar} atencionEnCurso={['Metformina 850 mg']} />)
+
+    await usuario.type(screen.getByLabelText('Referencia'), 'YAA6Y83C')
+    await usuario.click(screen.getByRole('button', { name: 'Buscar' }))
+    const fila = (await screen.findByText('Losartán 50 mg')).closest('li')!
+    await usuario.click(within(fila).getByRole('button', { name: 'Corregir este' }))
+    await usuario.type(within(fila).getByLabelText('Motivo de la corrección'), 'Dosis mal transcrita')
+    await usuario.click(within(fila).getByLabelText(/Seguir con el tratamiento anterior/))
+
+    expect(within(fila).getByRole('status')).toHaveTextContent('Metformina 850 mg')
+    await usuario.click(
+      within(fila).getByRole('button', { name: 'Descartar esa atención y registrar los productos corregidos' }),
+    )
+    expect(alIniciar).toHaveBeenCalledWith(expect.objectContaining({ instruccion: 'continuar' }))
+  })
+
+  it('llegando con una referencia, la busca de inmediato', async () => {
+    const api = apiFalsa([cargada])
+    render(<Correccion api={api} alIniciar={vi.fn()} referenciaInicial="YAA6-Y83C" />)
+    expect(await screen.findByText('Losartán 50 mg')).toBeInTheDocument()
+    expect(api.buscarPorReferencia).toHaveBeenCalledWith('YAA6Y83C')
+    expect(screen.getByLabelText('Referencia')).toHaveValue('YAA6-Y83C')
+  })
+
   it('un código ya corregido no se ofrece corregir otra vez', async () => {
     const usuario = userEvent.setup()
     render(<Correccion api={apiFalsa([{ ...cargada, corregidaPor: '01M0877000WQNC8FHDYAA6Z99Z' }])} alIniciar={vi.fn()} />)

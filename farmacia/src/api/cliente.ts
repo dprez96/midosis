@@ -57,6 +57,28 @@ export interface EmisionReciente {
   /** Nombres de los productos, para que el mesón reconozca la atención. */
   productos: string[]
   revocadaEn: string | null
+  /** Por producto: duración indicada, días que cubre lo entregado y cuánto se entregó. */
+  detalle: ProductoEmitido[]
+  /** Si la emitió quien está consultando. Los demás usuarios no se identifican. */
+  emitidaPorUsted: boolean
+  /** Si un químico farmacéutico validó la posología en el mesón. */
+  validada: boolean
+  motivoRevocacion: string | null
+  /** Falso si el paciente ya cargó el tratamiento con el código corto o si se revocó. */
+  codigoCortoDisponible: boolean
+  /** El jti del código de reemplazo, si se corrigió. */
+  corregidaPor: string | null
+  /** El jti del código que esta emisión corrige, si es un reemplazo. */
+  reemplazaA: string | null
+}
+
+export interface ProductoEmitido {
+  nombre: string
+  duracionIndicadaDias: number
+  coberturaDias: number
+  dosisEntregadas: number
+  /** Comprimidos, ml o inhalaciones; las emisiones antiguas no lo guardaban. */
+  unidadesEntregadas: number | null
 }
 
 export interface ApiDeRevocacion {

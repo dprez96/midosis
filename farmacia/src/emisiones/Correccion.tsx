@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ApiDeCorreccion, EmisionEncontrada } from '../api/cliente'
 import {
   INSTRUCCIONES,
@@ -14,6 +14,13 @@ interface Props {
   api: ApiDeCorreccion
   /** Se llama con la corrección lista; el mesón registra entonces los productos corregidos. */
   alIniciar: (correccion: CorreccionEnCurso) => void
+  /**
+   * Los productos de una atención del mesón que todavía no tiene código. La corrección parte con
+   * una atención vacía, así que se avisa antes de descartarla.
+   */
+  atencionEnCurso?: string[] | null
+  /** La referencia con que se llega desde «Códigos emitidos»: se busca de inmediato. */
+  referenciaInicial?: string | null
 }
 
 type Busqueda =
@@ -38,9 +45,11 @@ const FECHA = new Intl.DateTimeFormat('es-CL', {
  * indican el motivo y qué hace el paciente con el tratamiento anterior, y el mesón emite el
  * código de reemplazo con los productos corregidos.
  */
-export function Correccion({ api, alIniciar }: Props) {
-  const [texto, setTexto] = useState('')
-  const [busqueda, setBusqueda] = useState<Busqueda>({ tipo: 'nada' })
+export function Correccion({ api, alIniciar, atencionEnCurso = null, referenciaInicial = null }: Props) {
+  const [texto, setTexto] = useState(referenciaInicial ?? '')
+  // Llegando desde «Códigos emitidos» con una referencia, la búsqueda parte al abrir.
+  const inicial = referenciaInicial ? normalizarReferencia(referenciaInicial) : null
+  const [busqueda, setBusqueda] = useState<Busqueda>(inicial ? { tipo: 'buscando' } : { tipo: 'nada' })
   const [elegida, setElegida] = useState<EmisionEncontrada | null>(null)
   const ref = normalizarReferencia(texto)
 
@@ -54,6 +63,24 @@ export function Correccion({ api, alIniciar }: Props) {
       setBusqueda({ tipo: 'fallo', mensaje: error instanceof Error ? error.message : 'No se pudo buscar el código.' })
     }
   }
+
+  useEffect(() => {
+    if (!inicial) return
+    let vigente = true
+    api.buscarPorReferencia(inicial).then(
+      (encontradas) => {
+        if (vigente) setBusqueda({ tipo: 'resultado', encontradas })
+      },
+      (error: unknown) => {
+        if (vigente) {
+          setBusqueda({ tipo: 'fallo', mensaje: error instanceof Error ? error.message : 'No se pudo buscar el código.' })
+        }
+      },
+    )
+    return () => {
+      vigente = false
+    }
+  }, [api, inicial])
 
   return (
     <section className="tarjeta" aria-labelledby="titulo-correccion">
@@ -124,6 +151,7 @@ export function Correccion({ api, alIniciar }: Props) {
               {elegida?.id === e.id && (
                 <Detalle
                   emision={e}
+                  atencionEnCurso={atencionEnCurso}
                   alCancelar={() => setElegida(null)}
                   alContinuar={(motivo, instruccion) =>
                     alIniciar({ original: e.id, productos: e.productos, motivo, instruccion })
@@ -145,10 +173,12 @@ export function Correccion({ api, alIniciar }: Props) {
 
 function Detalle({
   emision,
+  atencionEnCurso,
   alCancelar,
   alContinuar,
 }: {
   emision: EmisionEncontrada
+  atencionEnCurso: string[] | null
   alCancelar: () => void
   alContinuar: (motivo: string, instruccion: Instruccion) => void
 }) {
@@ -182,6 +212,12 @@ function Detalle({
           </label>
         ))}
       </fieldset>
+      {atencionEnCurso && (
+        <p className="aviso aviso-info" role="status">
+          En el mesón hay una atención sin código ({atencionEnCurso.join(', ')}). Al continuar se descarta y el mesón
+          parte vacío para registrar los productos corregidos.
+        </p>
+      )}
       <div className="fila">
         <button
           type="button"
@@ -189,7 +225,7 @@ function Detalle({
           disabled={!valido}
           onClick={() => instruccion && alContinuar(limpio, instruccion)}
         >
-          Registrar los productos corregidos
+          {atencionEnCurso ? 'Descartar esa atención y registrar los productos corregidos' : 'Registrar los productos corregidos'}
         </button>
         <button type="button" onClick={alCancelar}>
           Cancelar

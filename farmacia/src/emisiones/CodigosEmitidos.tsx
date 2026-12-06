@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import type { ApiDeRevocacion, EmisionReciente } from '../api/cliente'
+import { referencia } from '../dominio/correccion'
 import { intentosDelNavegador, type RegistroDeIntentos } from '../dominio/intentos'
 
 interface Props {
   api: ApiDeRevocacion
   /** Las emisiones que fallaron en este navegador; las pruebas lo reemplazan. */
   intentos?: RegistroDeIntentos
+  /** Solo para el químico farmacéutico: abre «Corregir un tratamiento» con la referencia del código. */
+  alCorregir?: (referencia: string) => void
 }
 
 type Carga = { tipo: 'cargando' } | { tipo: 'lista'; emisiones: EmisionReciente[] } | { tipo: 'fallo'; mensaje: string }
@@ -26,7 +29,7 @@ export const MOTIVO_MAXIMO = 200
  * por error (HU-07, RF-F-13). La revocación invalida el canje en línea con el código corto y
  * queda registrada con quién, cuándo y por qué.
  */
-export function CodigosEmitidos({ api, intentos = intentosDelNavegador }: Props) {
+export function CodigosEmitidos({ api, intentos = intentosDelNavegador, alCorregir }: Props) {
   const [carga, setCarga] = useState<Carga>({ tipo: 'cargando' })
   const [aviso, setAviso] = useState<string | null>(null)
 
@@ -91,7 +94,14 @@ export function CodigosEmitidos({ api, intentos = intentosDelNavegador }: Props)
         {carga.tipo === 'lista' && carga.emisiones.length > 0 && (
           <ul className="lineas">
             {carga.emisiones.map((e) => (
-              <Emitida key={e.id} emision={e} api={api} alRevocar={alRevocar} limpiarAviso={() => setAviso(null)} />
+              <Emitida
+                key={e.id}
+                emision={e}
+                api={api}
+                alRevocar={alRevocar}
+                alCorregir={alCorregir}
+                limpiarAviso={() => setAviso(null)}
+              />
             ))}
           </ul>
         )}
@@ -146,20 +156,26 @@ function Emitida({
   emision,
   api,
   alRevocar,
+  alCorregir,
   limpiarAviso,
 }: {
   emision: EmisionReciente
   api: ApiDeRevocacion
   alRevocar: () => Promise<void>
+  alCorregir?: (referencia: string) => void
   limpiarAviso: () => void
 }) {
   const [abierta, setAbierta] = useState(false)
+  const [conDetalle, setConDetalle] = useState(false)
   const [motivo, setMotivo] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const limpio = motivo.trim()
   const valido = limpio.length >= MOTIVO_MINIMO && limpio.length <= MOTIVO_MAXIMO
   const titulo = emision.productos.join(', ')
+  const ref = referencia(emision.id)
+  // Sin revocar y con el código corto ya usado: el tratamiento ya está en el teléfono.
+  const yaCargado = !emision.revocadaEn && !emision.codigoCortoDisponible
 
   async function revocar() {
     setEnviando(true)
@@ -179,26 +195,52 @@ function Emitida({
         <div>
           <p className="nombre">{titulo}</p>
           <p className="secundario">
-            Emitido el {HORA.format(new Date(emision.emitidaEn))}
+            Referencia {ref} · Emitido el {HORA.format(new Date(emision.emitidaEn))}
             {emision.revocadaEn
               ? ` · Revocado el ${HORA.format(new Date(emision.revocadaEn))}`
               : ` · Vence el ${HORA.format(new Date(emision.expiraEn))}`}
           </p>
+          <p className="etiquetas">
+            {emision.revocadaEn && <span className="etiqueta etiqueta-error">Revocado</span>}
+            {yaCargado && <span className="etiqueta etiqueta-exito">Cargado con el código corto</span>}
+            {emision.reemplazaA && <span className="etiqueta">Reemplazo de {referencia(emision.reemplazaA)}</span>}
+            {emision.corregidaPor && (
+              <span className="etiqueta">Corregido con {referencia(emision.corregidaPor)}</span>
+            )}
+            {emision.validada && <span className="etiqueta">Validado por químico farmacéutico</span>}
+          </p>
         </div>
-        {!emision.revocadaEn && !abierta && (
-          <button
-            type="button"
-            onClick={() => {
-              limpiarAviso()
-              setAbierta(true)
-            }}
-          >
-            Revocar
+        <div className="fila">
+          <button type="button" aria-expanded={conDetalle} onClick={() => setConDetalle((d) => !d)}>
+            {conDetalle ? 'Ocultar detalle' : 'Ver detalle'}
           </button>
-        )}
+          {alCorregir && !emision.revocadaEn && !emision.corregidaPor && (
+            <button type="button" onClick={() => alCorregir(ref)}>
+              Corregir
+            </button>
+          )}
+          {!emision.revocadaEn && !abierta && (
+            <button
+              type="button"
+              onClick={() => {
+                limpiarAviso()
+                setAbierta(true)
+              }}
+            >
+              Revocar
+            </button>
+          )}
+        </div>
       </div>
+      {conDetalle && <Detalle emision={emision} />}
       {abierta && (
         <div role="group" aria-label={`Revocar el código de ${titulo}`} className="revocacion">
+          {yaCargado && (
+            <p className="aviso aviso-info">
+              El paciente ya cargó este tratamiento con el código corto: revocarlo no lo quita de su teléfono. Para
+              cambiarlo, el químico farmacéutico lo corrige.
+            </p>
+          )}
           <label htmlFor={`motivo-${emision.id}`}>Motivo de la revocación</label>
           <input
             id={`motivo-${emision.id}`}
@@ -223,5 +265,63 @@ function Emitida({
         </div>
       )}
     </li>
+  )
+}
+
+/** «30 comprimidos», «150 ml»: las unidades entregadas, sin decimales de más. */
+function unidades(n: number | null): string {
+  return n === null ? 'Sin dato' : new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 }).format(n)
+}
+
+/**
+ * Lo que el servidor sabe de un código: por producto, lo indicado y lo entregado, y el estado del
+ * código. No guarda la posología ni nada del paciente: eso viaja solo en el QR.
+ */
+function Detalle({ emision }: { emision: EmisionReciente }) {
+  return (
+    <div className="detalle-emision">
+      <div className="tabla-con-desplazamiento">
+        <table className="tabla">
+          <caption>Productos de este código</caption>
+          <thead>
+            <tr>
+              <th scope="col">Producto</th>
+              <th scope="col">Tratamiento indicado</th>
+              <th scope="col">Cubre lo entregado</th>
+              <th scope="col">Unidades entregadas</th>
+            </tr>
+          </thead>
+          <tbody>
+            {emision.detalle.map((p) => (
+              <tr key={p.nombre}>
+                <th scope="row">{p.nombre}</th>
+                <td>{p.duracionIndicadaDias} días</td>
+                <td>{p.coberturaDias} días</td>
+                <td>{unidades(p.unidadesEntregadas)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul className="secundario">
+        <li>Emitido por {emision.emitidaPorUsted ? 'usted' : 'otro usuario de la farmacia'}.</li>
+        <li>
+          {emision.validada
+            ? 'Un químico farmacéutico validó la posología en el mesón.'
+            : 'No necesitó la validación del químico farmacéutico.'}
+        </li>
+        {emision.revocadaEn ? (
+          <li>Motivo de la revocación: {emision.motivoRevocacion ?? 'sin registrar'}.</li>
+        ) : emision.codigoCortoDisponible ? (
+          <li>
+            El código corto todavía no se usa. Si el paciente escaneó el QR, el tratamiento ya está en su teléfono:
+            el servidor no lo sabe, porque el QR se lee sin conexión.
+          </li>
+        ) : (
+          <li>El paciente ya cargó el tratamiento con el código corto y el PIN.</li>
+        )}
+      </ul>
+      <p className="secundario">La posología no se guarda en el servidor: viaja solo en el código, cifrada.</p>
+    </div>
   )
 }

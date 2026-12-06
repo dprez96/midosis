@@ -26,7 +26,15 @@ interface Props {
   alTerminarCorreccion?: () => void
   /** El token del químico farmacéutico que valida en el mesón (HU-32). */
   validar?: (correo: string, clave: string) => Promise<string>
+  /** Avisa cada cambio de la atención, para no pisar una a medias al iniciar una corrección. */
+  alCambiarEstado?: (estado: EstadoDeAtencion) => void
 }
+
+/**
+ * En qué va la atención del mesón: sin productos, con productos y sin código todavía, o con
+ * el código ya emitido y el comprobante a la vista.
+ */
+export type EstadoDeAtencion = { tipo: 'vacia' } | { tipo: 'en-curso'; productos: string[] } | { tipo: 'emitida' }
 
 /**
  * Atención en el mesón: identificar los productos que se entregan (HU-02), registrar su
@@ -39,12 +47,15 @@ export function PantallaMeson({
   correccion = null,
   alTerminarCorreccion = () => {},
   validar,
+  alCambiarEstado = () => {},
 }: Props) {
   const [atencion, despachar] = useReducer(reducirAtencion, ATENCION_NUEVA)
   const [busqueda, setBusqueda] = useState<{ codigoNoEncontrado: string | null } | null>(null)
   const [consultas, setConsultas] = useState(0)
   // Cambia con cada atención nueva, para que la emisión de la anterior no quede a la vista.
   const [numeroDeAtencion, setNumeroDeAtencion] = useState(1)
+  // El código de esta atención ya se emitió: lo que queda a la vista es el comprobante.
+  const [emitida, setEmitida] = useState(false)
   const lector = useRef<HTMLInputElement>(null)
 
   /** El campo del lector siempre existe; devolverle el foco deja listo el siguiente envase. */
@@ -71,8 +82,20 @@ export function PantallaMeson({
     volverAlLector()
   }
 
+  // Los nombres en un texto, para que el efecto solo corra cuando cambian de verdad.
+  const nombres = JSON.stringify(atencion.lineas.map((l) => l.producto.nombre))
+  const tipoDeEstado = atencion.lineas.length === 0 ? 'vacia' : emitida ? 'emitida' : 'en-curso'
+  useEffect(() => {
+    alCambiarEstado(
+      tipoDeEstado === 'en-curso'
+        ? { tipo: 'en-curso', productos: JSON.parse(nombres) as string[] }
+        : { tipo: tipoDeEstado },
+    )
+  }, [tipoDeEstado, nombres, alCambiarEstado])
+
   function nuevaAtencion() {
     if (correccion) alTerminarCorreccion()
+    setEmitida(false)
     despachar({ tipo: 'nueva' })
     setNumeroDeAtencion((n) => n + 1)
     volverAlLector()
@@ -246,6 +269,7 @@ export function PantallaMeson({
           validar={validar}
           lineas={paraEmitir}
           retiro={hoy()}
+          alEmitir={() => setEmitida(true)}
           alTerminar={nuevaAtencion}
         />
       )}

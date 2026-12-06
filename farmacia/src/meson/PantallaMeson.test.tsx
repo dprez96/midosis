@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ErrorDeApi } from '../api/cliente'
 import { catalogoFalso, clonazepam, CODIGO_FUERA_DEL_CATALOGO, losartan, metformina } from '../test/datos'
 import { PantallaMeson } from './PantallaMeson'
@@ -113,6 +113,21 @@ describe('PantallaMeson (HU-02)', () => {
 
     expect(lineas().queryByText('Losartán 50 mg')).not.toBeInTheDocument()
     expect(screen.getByText('Se quitó Losartán 50 mg de la atención.')).toBeInTheDocument()
+  })
+})
+
+describe('PantallaMeson (HU-33)', () => {
+  it('informa si la atención está vacía o tiene productos sin código', async () => {
+    const usuario = userEvent.setup()
+    const alCambiarEstado = vi.fn()
+    render(
+      <PantallaMeson puedeGuardarPlantillas={false} api={catalogoFalso([losartan])} alCambiarEstado={alCambiarEstado} />,
+    )
+    expect(alCambiarEstado).toHaveBeenLastCalledWith({ tipo: 'vacia' })
+
+    await escanear(usuario, losartan.gtin)
+    await lineas().findByText('Losartán 50 mg')
+    expect(alCambiarEstado).toHaveBeenLastCalledWith({ tipo: 'en-curso', productos: ['Losartán 50 mg'] })
   })
 })
 

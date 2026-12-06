@@ -17,6 +17,8 @@ interface Props {
   /** Dónde queda cada emisión fallida; por omisión, este navegador. */
   intentos?: RegistroDeIntentos
   alTerminar: () => void
+  /** Se llama cuando el código quedó emitido. */
+  alEmitir?: () => void
   /** El token del químico farmacéutico que valida en el mesón (HU-32). */
   validar?: (correo: string, clave: string) => Promise<string>
 }
@@ -43,6 +45,7 @@ export function Emision({
   ahora = () => new Date(),
   intentos = intentosDelNavegador,
   alTerminar,
+  alEmitir = () => {},
   validar = async () => {
     throw new Error('La validación no está disponible.')
   },
@@ -57,6 +60,7 @@ export function Emision({
         ? await api.corregir(correccion.original, correccion.motivo, correccion.instruccion, aEmitir, consentimiento)
         : await api.emitir(aEmitir, consentimiento, validacion)
       setPaso({ tipo: 'emitido', emitido })
+      alEmitir()
     } catch (error) {
       // No es una falla: falta la validación del químico farmacéutico (HU-32).
       if (error instanceof ValidacionRequerida) {

@@ -11,6 +11,16 @@ const vigente: EmisionReciente = {
   expiraEn: '2026-10-18T14:00:00Z',
   productos: ['Losartán 50 mg', 'Metformina 850 mg'],
   revocadaEn: null,
+  detalle: [
+    { nombre: 'Losartán 50 mg', duracionIndicadaDias: 90, coberturaDias: 30, dosisEntregadas: 30, unidadesEntregadas: 30 },
+    { nombre: 'Metformina 850 mg', duracionIndicadaDias: 90, coberturaDias: 30, dosisEntregadas: 60, unidadesEntregadas: 60 },
+  ],
+  emitidaPorUsted: true,
+  validada: false,
+  motivoRevocacion: null,
+  codigoCortoDisponible: true,
+  corregidaPor: null,
+  reemplazaA: null,
 }
 
 const revocada: EmisionReciente = {
@@ -19,6 +29,15 @@ const revocada: EmisionReciente = {
   expiraEn: '2026-10-18T13:00:00Z',
   productos: ['Clonazepam 0,5 mg'],
   revocadaEn: '2026-10-15T13:10:00Z',
+  detalle: [
+    { nombre: 'Clonazepam 0,5 mg', duracionIndicadaDias: 30, coberturaDias: 30, dosisEntregadas: 30, unidadesEntregadas: 30 },
+  ],
+  emitidaPorUsted: false,
+  validada: true,
+  motivoRevocacion: 'Dosis mal transcrita',
+  codigoCortoDisponible: false,
+  corregidaPor: null,
+  reemplazaA: null,
 }
 
 function apiFalsa(emisiones: EmisionReciente[]) {
@@ -27,7 +46,7 @@ function apiFalsa(emisiones: EmisionReciente[]) {
     recientes: vi.fn<ApiDeRevocacion['recientes']>(async () => [...lista]),
     revocar: vi.fn<ApiDeRevocacion['revocar']>(async (id) => {
       const i = lista.findIndex((e) => e.id === id)
-      lista[i] = { ...lista[i]!, revocadaEn: '2026-10-15T15:00:00Z' }
+      lista[i] = { ...lista[i]!, revocadaEn: '2026-10-15T15:00:00Z', codigoCortoDisponible: false }
     }),
   }
   return api
@@ -136,5 +155,49 @@ describe('CodigosEmitidos', () => {
     render(<CodigosEmitidos api={api} />)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No hay conexión')
+  })
+
+  it('muestra la referencia y, a pedido, el detalle de cada código', async () => {
+    const usuario = userEvent.setup()
+    render(<CodigosEmitidos api={apiFalsa([vigente, revocada])} intentos={registroLocal(() => null)} />)
+
+    const fila = (await screen.findByText('Losartán 50 mg, Metformina 850 mg')).closest('li')!
+    expect(within(fila).getByText(/Referencia YAA6-Y83C/)).toBeInTheDocument()
+    await usuario.click(within(fila).getByRole('button', { name: 'Ver detalle' }))
+    const tabla = within(within(fila).getByRole('table', { name: 'Productos de este código' }))
+    expect(tabla.getByRole('row', { name: /Metformina 850 mg 90 días 30 días 60/ })).toBeInTheDocument()
+    expect(within(fila).getByText('Emitido por usted.')).toBeInTheDocument()
+
+    const otra = screen.getByText('Clonazepam 0,5 mg').closest('li')!
+    expect(within(otra).getByText('Validado por químico farmacéutico')).toBeInTheDocument()
+    await usuario.click(within(otra).getByRole('button', { name: 'Ver detalle' }))
+    expect(within(otra).getByText('Motivo de la revocación: Dosis mal transcrita.')).toBeInTheDocument()
+  })
+
+  it('avisa al revocar un código que el paciente ya cargó con el código corto', async () => {
+    const usuario = userEvent.setup()
+    const cargado = { ...vigente, codigoCortoDisponible: false }
+    render(<CodigosEmitidos api={apiFalsa([cargado])} intentos={registroLocal(() => null)} />)
+
+    const fila = await abrirRevocacion(usuario, 'Losartán 50 mg, Metformina 850 mg')
+    expect(fila.getByText('Cargado con el código corto')).toBeInTheDocument()
+    expect(fila.getByText(/revocarlo no lo quita de su teléfono/)).toBeInTheDocument()
+  })
+
+  it('solo ofrece corregir si se puede, y lo hace con la referencia', async () => {
+    const usuario = userEvent.setup()
+    const alCorregir = vi.fn()
+    const { unmount } = render(
+      <CodigosEmitidos api={apiFalsa([vigente, revocada])} intentos={registroLocal(() => null)} alCorregir={alCorregir} />,
+    )
+    const fila = (await screen.findByText('Losartán 50 mg, Metformina 850 mg')).closest('li')!
+    expect(within(screen.getByText('Clonazepam 0,5 mg').closest('li')!).queryByRole('button', { name: 'Corregir' })).toBeNull()
+    await usuario.click(within(fila).getByRole('button', { name: 'Corregir' }))
+    expect(alCorregir).toHaveBeenCalledWith('YAA6-Y83C')
+    unmount()
+
+    render(<CodigosEmitidos api={apiFalsa([vigente])} intentos={registroLocal(() => null)} />)
+    await screen.findByText('Losartán 50 mg, Metformina 850 mg')
+    expect(screen.queryByRole('button', { name: 'Corregir' })).toBeNull()
   })
 })

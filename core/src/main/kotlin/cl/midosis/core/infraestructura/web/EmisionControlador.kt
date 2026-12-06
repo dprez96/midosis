@@ -159,7 +159,7 @@ class EmisionControlador(
     /** Las emisiones recientes de la comuna, para revocar una emitida por error (HU-07). */
     @GetMapping("/recientes")
     fun recientes(@AuthenticationPrincipal jwt: Jwt): List<RevocacionDeCodigos.Reciente> =
-        revocacion.recientes(ResolutorDeComuna.desde(jwt))
+        revocacion.recientes(ResolutorDeComuna.desde(jwt), consultadoPor = jwt.subject)
 
     data class RevocacionPeticion(val motivo: String?)
 
