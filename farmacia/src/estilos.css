@@ -369,6 +369,9 @@ button.enlace {
 
 .linea {
   display: grid;
+  /* Sin minmax(0, 1fr) la columna crece hasta el ancho de su contenido más largo, como una
+     tabla sin cortes de línea, y los botones y la tabla se salen de la tarjeta. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 12px 16px;
   border: 1px solid var(--borde);
@@ -377,6 +380,12 @@ button.enlace {
 
 .linea > .fila {
   align-items: flex-start;
+}
+
+/* Los datos del código ocupan lo que queda y se cortan en líneas; los botones bajan si no caben. */
+.linea > .fila > :first-child {
+  flex: 1 1 20rem;
+  min-width: 0;
 }
 
 .nombre {
@@ -667,6 +676,15 @@ html.imprimiendo .comprobante .no-imprimir {
   margin-top: 0.75rem;
   padding-top: 0.75rem;
   border-top: 1px solid var(--borde);
+}
+
+.detalle-emision .tabla {
+  width: 100%;
+}
+
+/* Los encabezados largos, como «Tratamiento indicado», se cortan en dos líneas. */
+.detalle-emision .tabla thead th {
+  white-space: normal;
 }
 
 .detalle-emision ul {
