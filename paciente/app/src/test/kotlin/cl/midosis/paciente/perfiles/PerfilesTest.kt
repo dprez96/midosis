@@ -40,6 +40,12 @@ class PerfilesTest {
     }
 
     @Test
+    fun `cada perfil tiene un color distinto`() {
+        assertNull(Perfiles.problemaDelColor(ColorDePerfil.AZUL, listOf(mama, papa)))
+        assertEquals("El verde azulado ya es de Mamá: elige otro color.", Perfiles.problemaDelColor(ColorDePerfil.VERDE, listOf(mama, papa)))
+    }
+
+    @Test
     fun `los perfiles se guardan y se leen con cualquier apodo`() {
         val perfiles = listOf(Perfiles.principal(), mama, papa.copy(apodo = "Papá; tío"))
         assertEquals(perfiles, FormatoDePerfiles.leer(FormatoDePerfiles.escribir(perfiles)))

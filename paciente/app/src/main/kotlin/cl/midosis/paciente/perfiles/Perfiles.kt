@@ -10,14 +10,20 @@ import java.util.Base64
 
 /**
  * Los colores de los perfiles: pocos y bien distintos entre sí, para reconocer de un vistazo a
- * quién corresponde un aviso (RN-21, RN-23).
+ * quién corresponde un aviso (RN-21, RN-23). Cada perfil del teléfono tiene uno distinto.
+ *
+ * Los cuatro tienen tonos alejados, y el azul es más oscuro que el resto, para que se
+ * distingan mejor también con daltonismo. Son oscuros para que la inicial en blanco llegue a
+ * 7:1 (WCAG 2.1 AAA, criterio 1.4.6), y el color nunca va solo: lo acompañan la inicial y el
+ * apodo.
+ *
+ * El nombre de cada constante es lo que queda guardado en el teléfono: no se cambia.
  */
 enum class ColorDePerfil(val nombre: String, val argb: Long) {
-    // Tonos oscuros para que la inicial en blanco llegue a 7:1 (WCAG 2.1 AAA, criterio 1.4.6).
-    AZUL("Azul", 0xFF0D47A1), // 8,6:1
-    VERDE("Verde", 0xFF1B5E20), // 7,9:1
+    AZUL("Azul", 0xFF1E3A8A), // 10,4:1
+    VERDE("Verde azulado", 0xFF115E59), // 7,6:1
     NARANJA("Naranja", 0xFF9A3412), // 7,3:1
-    MORADO("Morado", 0xFF6A1B9A), // 9,4:1
+    MORADO("Fucsia", 0xFF9D174D), // 7,9:1
 }
 
 /**
@@ -51,6 +57,10 @@ object Perfiles {
             else -> null
         }
     }
+
+    /** Qué tiene de malo el color, o null si ningún otro perfil lo usa. */
+    fun problemaDelColor(color: ColorDePerfil, otros: List<Perfil>): String? =
+        otros.firstOrNull { it.color == color }?.let { "El ${color.nombre.lowercase()} ya es de ${it.apodo}: elige otro color." }
 
     /** El primer color que ningún otro perfil usa. */
     fun colorLibre(perfiles: List<Perfil>): ColorDePerfil =
