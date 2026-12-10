@@ -44,12 +44,14 @@ export function viaSugerida(forma: string): CodigoVia {
  * texto obliga a cambiar la versión, y core solo acepta la vigente.
  */
 export const CONSENTIMIENTO = {
-  version: '2026-10-v1',
+  version: '2026-12-v1',
+  // Frases cortas, para leerlas rápido en el mesón. La versión no se muestra, pero se registra
+  // con cada emisión para saber qué texto escuchó el paciente.
   parrafos: [
-    'MiDosis le recuerda en su teléfono cuándo tomar sus medicamentos, con un código que se imprime en este comprobante.',
-    'No necesita dar su nombre, RUT, teléfono ni correo. El código no contiene ningún dato suyo y su tratamiento queda guardado solo en su teléfono.',
-    'Usar MiDosis es voluntario. Si no acepta, recibe sus medicamentos exactamente igual.',
-    'Puede borrar todos sus datos desde la aplicación cuando quiera, sin dar explicaciones.',
+    'MiDosis le recuerda sus medicamentos en su celular, escaneando el código QR de este comprobante.',
+    'No necesita entregar datos personales.',
+    'Es voluntario: si no acepta, recibe sus medicamentos igual.',
+    'Puede borrar su tratamiento de la aplicación cuando quiera.',
   ],
 } as const
 

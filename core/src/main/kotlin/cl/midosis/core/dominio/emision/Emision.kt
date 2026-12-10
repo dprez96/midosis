@@ -20,7 +20,7 @@ data class Consentimiento(val version: String, val aceptadoEn: Instant) {
 
     companion object {
         /** La versión del texto que muestra la web. Cambiar el texto obliga a cambiar la versión. */
-        const val VERSION_VIGENTE = "2026-10-v1"
+        const val VERSION_VIGENTE = "2026-12-v1"
     }
 }
 
