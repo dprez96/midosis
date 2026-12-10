@@ -10,15 +10,17 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -27,15 +29,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import cl.midosis.paciente.R
+import cl.midosis.paciente.alarmas.Agenda
+import cl.midosis.paciente.alarmas.AlmacenDelPlan
 import cl.midosis.paciente.alarmas.Diagnostico
 import cl.midosis.paciente.alarmas.ProgramadorDeAlarmas
+import cl.midosis.paciente.perfiles.AlmacenDePerfiles
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * Lo que el teléfono puede usar para impedir que suenen las alarmas (HU-24, CU-P-03 flujo 5a):
@@ -110,17 +123,21 @@ private fun Ajuste(explicacion: String, accion: String, alPedir: () -> Unit) {
 }
 
 /**
- * La próxima toma programada (CU-P-03, paso 7), o el aviso visible y persistente de «alarmas no
- * garantizadas» si falta un permiso (HU-24).
+ * La próxima toma programada (CU-P-03, paso 7), con qué medicamentos y para quién, o el aviso
+ * visible y persistente de «alarmas no garantizadas» si falta un permiso (HU-24).
  */
 @Composable
-fun ProximaToma(alRevisar: () -> Unit) {
+fun ProximaToma(alRevisar: () -> Unit, alVerCalendario: () -> Unit) {
     val contexto = LocalContext.current
     val programador = remember { ProgramadorDeAlarmas(contexto) }
+    val almacen = remember { AlmacenDelPlan(contexto) }
+    val perfiles = remember { AlmacenDePerfiles(contexto) }
     var proxima by remember { mutableStateOf(programador.proxima()) }
+    var avisos by remember { mutableStateOf(Agenda.proxima(almacen.leer(), LocalDateTime.now())) }
     var d by remember { mutableStateOf(Diagnostico.del(contexto)) }
     LifecycleResumeEffect(Unit) {
         proxima = programador.proxima()
+        avisos = Agenda.proxima(almacen.leer(), LocalDateTime.now())
         d = Diagnostico.del(contexto)
         onPauseOrDispose { }
     }
@@ -134,32 +151,62 @@ fun ProximaToma(alRevisar: () -> Unit) {
         }
         return
     }
-    proxima?.let {
-        Card(
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            androidx.compose.foundation.layout.Row(
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    // La hora sale del plan guardado, que también dice qué se toma; si no estuviera, la del sistema.
+    val momento = avisos.firstOrNull()?.momento
+        ?: proxima?.let { LocalDateTime.ofInstant(Instant.ofEpochMilli(it), ZoneId.systemDefault()) }
+        ?: return
+    val conPerfiles = remember { perfiles.leer() }.takeIf { it.size > 1 }
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.padding(16.dp).semantics(mergeDescendants = true) { },
+                modifier = Modifier.semantics(mergeDescendants = true) { },
             ) {
-                IconoEnCirculo(cl.midosis.paciente.R.drawable.ic_reloj)
+                IconoEnCirculo(R.drawable.ic_reloj)
                 Column {
                     Text("Próxima toma", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
                     Text(
-                        Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(FECHA_Y_HORA),
+                        "${diaRelativo(momento.toLocalDate())}, ${momento.format(HORA_DE_TOMA)}",
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
                 }
+            }
+            avisos.forEach { aviso ->
+                conPerfiles?.firstOrNull { it.id == aviso.perfil }?.let { MarcaDePerfil(it) }
+                aviso.lineas.forEach { LineaDeToma(it, color = MaterialTheme.colorScheme.onSecondaryContainer) }
+            }
+            OutlinedButton(onClick = alVerCalendario, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text("Ver el calendario de tomas")
             }
         }
     }
 }
 
-private val FECHA_Y_HORA = DateTimeFormatter.ofPattern("dd-MM HH:mm")
+/** «Metformina 850 mg» en negrita y la dosis debajo: lo que el paciente busca primero es qué tomar. */
+@Composable
+internal fun LineaDeToma(linea: String, color: Color = Color.Unspecified) {
+    val (medicamento, dosis) = Agenda.medicamentoYDosis(linea)
+    Column(Modifier.semantics(mergeDescendants = true) { }) {
+        Text(medicamento, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = color)
+        dosis?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = color) }
+    }
+}
+
+/** «Hoy», «Mañana» o el día con su fecha: «viernes 12-12». */
+internal fun diaRelativo(fecha: LocalDate, hoy: LocalDate = LocalDate.now()): String = when (fecha) {
+    hoy -> "Hoy"
+    hoy.plusDays(1) -> "Mañana"
+    else -> fecha.format(DIA_Y_FECHA)
+}
+
+internal val HORA_DE_TOMA: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+private val DIA_Y_FECHA: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE dd-MM", Locale.forLanguageTag("es-CL"))
 
 internal fun notificacionesPermitidas(contexto: android.content.Context): Boolean = Diagnostico.del(contexto).notificaciones
