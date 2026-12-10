@@ -43,73 +43,47 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun RevisarPlan(inicial: RevisionDelPlan, rutina: Rutina, alConfirmar: (RevisionDelPlan) -> Unit, alUsarPropuesto: () -> Unit) {
     var revision by remember { mutableStateOf(inicial) }
-    // En el modo simple primero se muestran las horas y se activan con un toque; moverlas es
-    // un paso aparte, solo si el paciente lo pide (HU-23).
+    // También en el modo simple las horas se pueden mover desde el primer momento: esconderlas
+    // tras un botón obligaba a un paso más para algo que se hace casi siempre (HU-23).
     val simple = LocalModoSimple.current
-    var ajustando by remember { mutableStateOf(!simple) }
 
     Column(
         modifier = Modifier.safeDrawingPadding().padding(20.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (!ajustando) {
-            TituloDePantalla("Tus alarmas")
-            Text("Sonarán a estas horas. Las elegimos según tus horarios.")
-            revision.planes.forEachIndexed { i, p ->
-                TarjetaConFranja {
+        TituloDePantalla("Revisa las horas de tus tomas")
+        Text("Las propusimos según tus horarios. Si no te acomodan, muévelas antes de activar las alarmas.")
+        Text("Al mover una toma se mueven todas las de ese medicamento, para que el tiempo entre ellas no cambie.")
+
+        revision.planes.forEachIndexed { i, p ->
+            TarjetaConFranja {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     NombreDeMedicamento(p.etiqueta)
                     Text(p.dosis)
                     revision.visibles(i).forEach { t ->
-                        val momento = p.plan.tomas[t]
-                        Etiqueta(
-                            "${dia(momento.toLocalDate())}, ${momento.format(HORA)}",
-                            fondo = MaterialTheme.colorScheme.secondaryContainer,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        HoraDeToma(p.plan.tomas[t], p.etiqueta) { minutos ->
+                            revision = revision.mover(i, minutos, LocalDateTime.now())
+                        }
+                    }
+                    revision.avisos[i]?.let {
+                        Text(
+                            it,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         )
                     }
                 }
             }
-            AvisoNocturno(revision, rutina)
-            Text(LEYENDA, style = MaterialTheme.typography.bodySmall)
-            Button(onClick = { alConfirmar(revision) }, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)) {
-                Text("Activar alarmas")
-            }
-            OutlinedButton(onClick = { ajustando = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
-                Text("Cambiar las horas")
-            }
-        } else {
-            TituloDePantalla("Revisa las horas de tus tomas")
-            Text("Las propusimos según tus horarios. Si no te acomodan, muévelas antes de activar las alarmas.")
-            Text("Al mover una toma se mueven todas las de ese medicamento, para que el tiempo entre ellas no cambie.")
+        }
 
-            revision.planes.forEachIndexed { i, p ->
-                TarjetaConFranja {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NombreDeMedicamento(p.etiqueta)
-                        Text(p.dosis)
-                        revision.visibles(i).forEach { t ->
-                            HoraDeToma(p.plan.tomas[t], p.etiqueta) { minutos ->
-                                revision = revision.mover(i, minutos, LocalDateTime.now())
-                            }
-                        }
-                        revision.avisos[i]?.let {
-                            Text(
-                                it,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            )
-                        }
-                    }
-                }
-            }
+        AvisoNocturno(revision, rutina)
 
-            AvisoNocturno(revision, rutina)
-
-            Text(LEYENDA, style = MaterialTheme.typography.bodySmall)
-            Button(onClick = { alConfirmar(revision) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                Text("Confirmar y activar alarmas")
-            }
-            OutlinedButton(onClick = alUsarPropuesto, modifier = Modifier.fillMaxWidth()) { Text("Usar las horas propuestas") }
+        Text(LEYENDA, style = MaterialTheme.typography.bodySmall)
+        Button(onClick = { alConfirmar(revision) }, modifier = Modifier.fillMaxWidth().heightIn(min = if (simple) 72.dp else 56.dp)) {
+            Text("Confirmar y activar alarmas")
+        }
+        OutlinedButton(onClick = alUsarPropuesto, modifier = Modifier.fillMaxWidth().heightIn(min = if (simple) 64.dp else 48.dp)) {
+            Text("Usar las horas propuestas")
         }
     }
 }

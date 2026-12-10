@@ -13,6 +13,7 @@ import cl.midosis.credencial.ClaveDeEmisor
 import cl.midosis.credencial.ClavesDeConfianza
 import cl.midosis.credencial.LectorDeCodigos
 import cl.midosis.credencial.Lectura
+import cl.midosis.credencial.Observacion
 import cl.midosis.credencial.Via
 import java.io.File
 import java.time.Instant
@@ -59,11 +60,12 @@ class EmisionTest : PruebaIntegracion() {
         unidades: String = "60",
         version: String = Consentimiento.VERSION_VIGENTE,
         gtin: String = "7802250012344",
+        momento: String? = null,
     ) = """
         {"consentimiento": {"version": "$version", "aceptadoEn": "${Instant.now()}"},
          "lineas": [{"gtin": "$gtin", "cantidad": 1, "unidad": "comprimido", "frecuencia": "PT24H",
                      "duracionIndicadaDias": 180, "unidadesEntregadas": $unidades, "via": "VO",
-                     "indicaciones": "Con alimentos"}]}
+                     "indicaciones": "Con alimentos"${momento?.let { ", \"momento\": \"$it\"" } ?: ""}}]}
     """.trimIndent()
 
     private fun emitir(cuerpo: String, comuna: String = "13123", rol: String = "auxiliar") =
@@ -105,8 +107,22 @@ class EmisionTest : PruebaIntegracion() {
         assertEquals(60, losartan.coberturaDias)
         assertEquals(Via.ORAL, losartan.via)
         assertEquals("Con alimentos", losartan.nota)
+        // Sin momento, la nota es solo texto: no ancla las tomas.
+        assertEquals(emptyList(), losartan.observaciones)
         assertEquals(r.get("id").asString(), lectura.carga.id)
         assertEquals(72 * 3600, lectura.carga.expiraEn - lectura.carga.emitidoEn)
+    }
+
+    @Test
+    fun `el momento de la toma viaja en la clave o para que la aplicación ancle las tomas`() {
+        val r = respuesta(peticion(momento = "con_alimentos"))
+        val lectura = assertIs<Lectura.Aceptado>(lector().leer(r.get("codigo").asString()))
+        assertEquals(listOf(Observacion.CON_ALIMENTOS), lectura.carga.productos.single().observaciones)
+
+        emitir(peticion(momento = "a media tarde")).andExpect {
+            status { isBadRequest() }
+            jsonPath("$.error") { value("el momento de la toma no es válido") }
+        }
     }
 
     @Test

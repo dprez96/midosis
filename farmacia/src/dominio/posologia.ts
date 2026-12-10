@@ -22,6 +22,23 @@ export function esUnidad(valor: string): valor is CodigoUnidad {
   return Object.hasOwn(UNIDADES, valor)
 }
 
+/**
+ * Cuándo se toma respecto de las comidas o del sueño. Viaja en el código (clave «o») y la app
+ * del paciente ancla con él las alarmas en su rutina: al despertar, en una comida o al
+ * acostarse. Las indicaciones, en cambio, son solo texto para leer.
+ */
+export const MOMENTOS = {
+  con_alimentos: 'Con alimentos',
+  en_ayunas: 'En ayunas',
+  al_acostarse: 'Al acostarse',
+} as const
+
+export type Momento = keyof typeof MOMENTOS
+
+export function esMomento(valor: string): valor is Momento {
+  return Object.hasOwn(MOMENTOS, valor)
+}
+
 export interface Posologia {
   cantidad: number
   unidad: CodigoUnidad
@@ -29,6 +46,8 @@ export interface Posologia {
   frecuencia: string
   duracionDias: number | null
   indicaciones: string | null
+  /** Ausente o null: se puede tomar a cualquier hora. */
+  momento?: Momento | null
 }
 
 /** Una posología frecuente que el químico farmacéutico dejó configurada en la comuna. */
@@ -64,6 +83,7 @@ export function describirPosologia(posologia: Posologia): string {
   if (posologia.duracionDias !== null) {
     texto += ` por ${posologia.duracionDias} ${posologia.duracionDias === 1 ? 'día' : 'días'}`
   }
+  if (posologia.momento) texto += `. ${MOMENTOS[posologia.momento]}`
   return posologia.indicaciones ? `${texto}. ${posologia.indicaciones}` : texto
 }
 
@@ -82,6 +102,7 @@ export interface CamposDePosologia {
   unidadDeIntervalo: UnidadDeIntervalo
   duracionDias: string
   indicaciones: string
+  momento: Momento | ''
 }
 
 export const CAMPOS_VACIOS: CamposDePosologia = {
@@ -91,6 +112,7 @@ export const CAMPOS_VACIOS: CamposDePosologia = {
   unidadDeIntervalo: 'horas',
   duracionDias: '',
   indicaciones: '',
+  momento: '',
 }
 
 /** Mismos límites que core, para avisar antes de enviar. */
@@ -145,6 +167,7 @@ export function validarPosologia(campos: CamposDePosologia): { posologia: Posolo
       frecuencia: frecuenciaIso(intervalo, campos.unidadDeIntervalo),
       duracionDias,
       indicaciones: indicaciones === '' ? null : indicaciones,
+      momento: campos.momento === '' ? null : campos.momento,
     },
   }
 }

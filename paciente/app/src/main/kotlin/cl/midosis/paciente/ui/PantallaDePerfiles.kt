@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -27,7 +28,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -122,8 +125,13 @@ private const val NUEVO = "nuevo"
 @Composable
 private fun EdicionDePerfil(inicial: Perfil, otros: List<Perfil>, alGuardar: (Perfil) -> Unit, alCancelar: () -> Unit) {
     var apodo by remember { mutableStateOf(inicial.apodo) }
-    var color by remember { mutableStateOf(inicial.color) }
+    // Un perfil guardado antes de esta regla puede repetir el color de otro: si es así, parte con
+    // uno libre para que guardarlo lo deje distinto.
+    var color by remember {
+        mutableStateOf(inicial.color.takeIf { Perfiles.problemaDelColor(it, otros) == null } ?: Perfiles.colorLibre(otros))
+    }
     val problema = Perfiles.problemaDelApodo(apodo, otros)
+    val problemaDelColor = Perfiles.problemaDelColor(color, otros)
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedTextField(
@@ -136,19 +144,27 @@ private fun EdicionDePerfil(inicial: Perfil, otros: List<Perfil>, alGuardar: (Pe
             modifier = Modifier.fillMaxWidth(),
         )
         Text("Color", style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Los colores de otros perfiles no se pueden elegir: cada persona tiene el suyo (RN-21).
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.selectableGroup()) {
             ColorDePerfil.entries.forEach { c ->
+                val dueno = otros.firstOrNull { it.color == c }
                 Box(
                     Modifier.size(48.dp)
+                        .alpha(if (dueno == null) 1f else 0.25f)
                         .background(Color(c.argb), CircleShape)
                         .border(if (c == color) 4.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                        .selectable(selected = c == color, role = Role.RadioButton) { color = c }
-                        .semantics { contentDescription = c.nombre },
-                )
+                        .selectable(selected = c == color, enabled = dueno == null, role = Role.RadioButton) { color = c }
+                        .semantics { contentDescription = dueno?.let { "${c.nombre}, ya es de ${it.apodo}" } ?: c.nombre },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    // La inicial de quien ya lo tiene, para que se entienda por qué no se puede elegir.
+                    dueno?.let { Text(it.inicial.toString(), color = Color.White, style = MaterialTheme.typography.titleMedium) }
+                }
             }
         }
+        problemaDelColor?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = { alGuardar(inicial.copy(apodo = apodo.trim(), color = color)) }, enabled = problema == null) { Text("Guardar") }
+            Button(onClick = { alGuardar(inicial.copy(apodo = apodo.trim(), color = color)) }, enabled = problema == null && problemaDelColor == null) { Text("Guardar") }
             OutlinedButton(onClick = alCancelar) { Text("Cancelar") }
         }
     }

@@ -2,6 +2,7 @@ package cl.midosis.core.dominio.posologia
 
 import cl.midosis.core.dominio.catalogo.Gtin
 import cl.midosis.core.dominio.comuna.CodigoComuna
+import cl.midosis.credencial.Observacion
 import cl.midosis.motor.posologia.Frecuencia
 import cl.midosis.motor.posologia.FrecuenciaInvalida
 import java.math.BigDecimal
@@ -30,6 +31,27 @@ enum class UnidadDeDosis(val codigo: String, val singular: String, val plural: S
         fun de(codigo: String): UnidadDeDosis =
             entries.firstOrNull { it.codigo == codigo.trim().lowercase() }
                 ?: throw PosologiaInvalida("unidad de dosis desconocida «$codigo»")
+    }
+}
+
+/**
+ * Cuándo se toma respecto de las comidas o del sueño. A diferencia de las indicaciones, que
+ * son texto para leer, viaja en la clave «o» del código y la aplicación ancla con él la hora de
+ * las tomas en la rutina del paciente: al despertar, en una comida o al acostarse.
+ */
+enum class MomentoDeToma(val codigo: String, val observacion: Observacion) {
+    EN_AYUNAS("en_ayunas", Observacion.EN_AYUNAS),
+    CON_ALIMENTOS("con_alimentos", Observacion.CON_ALIMENTOS),
+    AL_ACOSTARSE("al_acostarse", Observacion.AL_ACOSTARSE),
+    ;
+
+    companion object {
+        /** Vacío o null es «sin momento». */
+        fun de(codigo: String?): MomentoDeToma? {
+            val limpio = codigo?.trim()?.lowercase()?.ifEmpty { null } ?: return null
+            return entries.firstOrNull { it.codigo == limpio }
+                ?: throw PosologiaInvalida("momento de la toma desconocido «$codigo»")
+        }
     }
 }
 
@@ -71,6 +93,7 @@ data class NuevaPlantilla(
     val frecuencia: Frecuencia,
     val duracionDias: Int?,
     val indicaciones: String?,
+    val momento: MomentoDeToma? = null,
 ) {
     init {
         if (duracionDias != null && duracionDias !in 1..DURACION_MAXIMA_DIAS) {
@@ -96,6 +119,7 @@ data class NuevaPlantilla(
             frecuencia: String,
             duracionDias: Int?,
             indicaciones: String?,
+            momento: String? = null,
         ) = NuevaPlantilla(
             gtin = gtin,
             dosis = Dosis(Dosis.normalizar(cantidad), UnidadDeDosis.de(unidad)),
@@ -106,6 +130,7 @@ data class NuevaPlantilla(
             },
             duracionDias = duracionDias,
             indicaciones = limpiar(indicaciones),
+            momento = MomentoDeToma.de(momento),
         )
 
         /**
@@ -127,6 +152,7 @@ data class PlantillaDePosologia(
     val duracionDias: Int?,
     val indicaciones: String?,
     val creadaEn: Instant,
+    val momento: MomentoDeToma? = null,
 )
 
 /** Acceso a las plantillas. Solo se usa dentro de un contexto de comuna. */

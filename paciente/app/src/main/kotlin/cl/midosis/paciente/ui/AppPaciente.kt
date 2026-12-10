@@ -48,6 +48,7 @@ import cl.midosis.paciente.alarmas.AvisosDeRetiroEnElTelefono
 import cl.midosis.paciente.alarmas.Diagnostico
 import cl.midosis.paciente.alarmas.PlanDeAlarmas
 import cl.midosis.paciente.alarmas.ProgramadorDeAlarmas
+import cl.midosis.paciente.alarmas.TextoDeLocucion
 import cl.midosis.paciente.alarmas.AlmacenDelPlan
 import cl.midosis.paciente.tratamiento.Planificacion
 import cl.midosis.paciente.privacidad.Supresion
@@ -116,6 +117,7 @@ private sealed interface Pantalla {
 
     /** En el modo simple, lo que no es cargar ni ver el tratamiento (HU-23). */
     data object Opciones : Pantalla
+    data object Calendario : Pantalla
     data class Revisar(val tratamiento: TratamientoGuardado, val revision: RevisionDelPlan) : Pantalla
 }
 
@@ -281,7 +283,9 @@ fun AppPaciente() {
                 alAbrirAviso = { pantalla = Pantalla.Aviso(primeraVez = false) },
                 alUsarModoSimple = { usarModoSimple(true) },
                 alAbrirOpciones = { pantalla = Pantalla.Opciones },
+                alVerCalendario = { pantalla = Pantalla.Calendario },
             )
+            Pantalla.Calendario -> CalendarioDeTomas(alVolver = { pantalla = Pantalla.Inicio })
             Pantalla.Opciones -> Opciones(
                 perfiles = perfiles,
                 rutina = rutina,
@@ -413,6 +417,7 @@ private fun Inicio(
     alAbrirAviso: () -> Unit,
     alUsarModoSimple: () -> Unit,
     alAbrirOpciones: () -> Unit,
+    alVerCalendario: () -> Unit,
 ) {
     val simple = LocalModoSimple.current
     Marco(null) {
@@ -439,7 +444,7 @@ private fun Inicio(
                     EstadoDelTratamiento(t, estados[t.carga.id], alDesactivar = { alDesactivarAlarmas(t) })
                 }
             }
-            ProximaToma(alRevisar = alRevisarPermisos)
+            ProximaToma(alRevisar = alRevisarPermisos, alVerCalendario = alVerCalendario)
             Text(LEYENDA, style = MaterialTheme.typography.bodySmall)
         }
         Button(onClick = alCargar, modifier = Modifier.fillMaxWidth().heightIn(min = if (simple) 72.dp else 56.dp)) {
@@ -748,6 +753,13 @@ private fun Confirmacion(
                 delPerfil?.let { MarcaDePerfil(it) }
                 NombreDeMedicamento(p.etiqueta)
                 Text("${p.dosis}, ${describirIntervalo(p.intervalo)}", style = MaterialTheme.typography.titleMedium)
+                // «Con alimentos», «En ayunas»: con esto la aplicación ubica las tomas en tu rutina.
+                if (p.observaciones.isNotEmpty()) {
+                    Text(
+                        p.observaciones.joinToString(" · ") { TextoDeLocucion.frase(it).replaceFirstChar(Char::uppercase) },
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
                 p.nota?.let { Text(it) }
             }
         }

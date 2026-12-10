@@ -17,6 +17,7 @@ import cl.midosis.core.dominio.emision.ValidacionInvalida
 import cl.midosis.core.dominio.emision.ValidacionRequerida
 import cl.midosis.core.dominio.comuna.CodigoComuna
 import cl.midosis.core.dominio.posologia.Dosis
+import cl.midosis.core.dominio.posologia.MomentoDeToma
 import cl.midosis.core.dominio.posologia.PosologiaInvalida
 import cl.midosis.core.dominio.posologia.UnidadDeDosis
 import cl.midosis.core.infraestructura.seguridad.ComunaNoResuelta
@@ -57,6 +58,8 @@ class EmisionControlador(
         val unidadesEntregadas: BigDecimal?,
         val via: String?,
         val indicaciones: String?,
+        /** en_ayunas, con_alimentos o al_acostarse; vacío si no tiene. */
+        val momento: String? = null,
     )
 
     data class ConsentimientoPeticion(val version: String?, val aceptadoEn: Instant?)
@@ -195,6 +198,11 @@ class EmisionControlador(
         unidadesEntregadas = l.unidadesEntregadas ?: throw EmisionInvalida("falta la cantidad entregada"),
         via = l.via?.let(Via::deCodigo) ?: throw EmisionInvalida("falta la vía de administración o no es válida"),
         indicaciones = l.indicaciones?.takeIf { it.isNotBlank() },
+        momento = try {
+            MomentoDeToma.de(l.momento)
+        } catch (e: PosologiaInvalida) {
+            throw EmisionInvalida("el momento de la toma no es válido")
+        },
     )
 
     @ExceptionHandler(EmisionInvalida::class)

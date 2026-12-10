@@ -50,6 +50,7 @@ data class NuevaPlantillaPeticion(
     val frecuencia: String?,
     val duracionDias: Int?,
     val indicaciones: String?,
+    val momento: String? = null,
 ) {
     fun aNueva(gtin: Gtin) = NuevaPlantilla.de(
         gtin = gtin,
@@ -58,6 +59,7 @@ data class NuevaPlantillaPeticion(
         frecuencia = frecuencia ?: throw PosologiaInvalida("falta la frecuencia"),
         duracionDias = duracionDias,
         indicaciones = indicaciones,
+        momento = momento,
     )
 }
 
@@ -68,6 +70,7 @@ data class PlantillaRespuesta(
     val frecuencia: String,
     val duracionDias: Int?,
     val indicaciones: String?,
+    val momento: String?,
 ) {
     companion object {
         fun de(p: PlantillaDePosologia) = PlantillaRespuesta(
@@ -77,6 +80,7 @@ data class PlantillaRespuesta(
             frecuencia = p.frecuencia.toString(),
             duracionDias = p.duracionDias,
             indicaciones = p.indicaciones,
+            momento = p.momento?.codigo,
         )
     }
 }

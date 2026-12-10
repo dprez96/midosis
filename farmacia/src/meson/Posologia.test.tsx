@@ -46,15 +46,23 @@ describe('Posología en el mesón (HU-03)', () => {
     expect(await screen.findByText('Este producto no tiene plantillas en la comuna.')).toBeInTheDocument()
     await usuario.click(screen.getByRole('button', { name: 'Ingresar otra posología' }))
     await escribirInhalador(usuario)
+    await usuario.selectOptions(screen.getByLabelText('Momento de la toma'), 'Con alimentos')
     await usuario.click(screen.getByRole('button', { name: 'Guardar como plantilla comunal' }))
 
     expect(api.creadas).toEqual([
       {
         gtin: losartan.gtin,
-        posologia: { cantidad: 2, unidad: 'inhalacion', frecuencia: 'PT6H', duracionDias: null, indicaciones: null },
+        posologia: {
+          cantidad: 2,
+          unidad: 'inhalacion',
+          frecuencia: 'PT6H',
+          duracionDias: null,
+          indicaciones: null,
+          momento: 'con_alimentos',
+        },
       },
     ])
-    expect(await lineas().findByText('2 inhalaciones cada 6 horas')).toBeInTheDocument()
+    expect(await lineas().findByText('2 inhalaciones cada 6 horas. Con alimentos')).toBeInTheDocument()
     expect(lineas().getByText(/plantilla de la comuna/)).toBeInTheDocument()
   })
 

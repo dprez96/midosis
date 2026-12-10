@@ -14,8 +14,8 @@ interface Props {
 type Carga = { estado: 'cargando' } | { estado: 'lista'; plantillas: Plantilla[] } | { estado: 'error'; mensaje: string }
 
 function posologiaDe(plantilla: Plantilla): Posologia {
-  const { cantidad, unidad, frecuencia, duracionDias, indicaciones } = plantilla
-  return { cantidad, unidad, frecuencia, duracionDias, indicaciones }
+  const { cantidad, unidad, frecuencia, duracionDias, indicaciones, momento } = plantilla
+  return { cantidad, unidad, frecuencia, duracionDias, indicaciones, momento: momento ?? null }
 }
 
 /**

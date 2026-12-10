@@ -94,7 +94,7 @@ class ExportacionDeComuna(
             ),
             Archivo(
                 "plantillas.csv", "Plantillas de posología creadas por los químicos farmacéuticos.",
-                "SELECT id, gtin, cantidad, unidad, frecuencia, duracion_dias, indicaciones, creada_por, creada_en FROM plantilla_posologia ORDER BY creada_en",
+                "SELECT id, gtin, cantidad, unidad, frecuencia, duracion_dias, indicaciones, momento, creada_por, creada_en FROM plantilla_posologia ORDER BY creada_en",
                 listOf(
                     "id" to "Identificador de la plantilla.",
                     "gtin" to "Producto al que se aplica.",
@@ -103,6 +103,7 @@ class ExportacionDeComuna(
                     "frecuencia" to "Intervalo entre tomas en ISO 8601 (PT8H = cada 8 horas).",
                     "duracion_dias" to "Duración sugerida en días, si la hay.",
                     "indicaciones" to "Indicaciones para el paciente.",
+                    "momento" to "en_ayunas, con_alimentos, al_acostarse o vacío: fija la hora de las tomas.",
                     "creada_por" to "Identificador de la cuenta que la creó.",
                     "creada_en" to "Fecha de creación.",
                 ),

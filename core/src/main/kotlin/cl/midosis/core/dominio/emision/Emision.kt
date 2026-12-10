@@ -2,6 +2,7 @@ package cl.midosis.core.dominio.emision
 
 import cl.midosis.core.dominio.catalogo.Gtin
 import cl.midosis.core.dominio.posologia.Dosis
+import cl.midosis.core.dominio.posologia.MomentoDeToma
 import cl.midosis.credencial.Via
 import cl.midosis.motor.posologia.Frecuencia
 import java.math.BigDecimal
@@ -33,6 +34,7 @@ data class LineaDeEmision(
     val unidadesEntregadas: BigDecimal,
     val via: Via,
     val indicaciones: String?,
+    val momento: MomentoDeToma? = null,
 ) {
     init {
         if (duracionIndicadaDias !in 1..365) throw EmisionInvalida("la duración indicada va de 1 a 365 días")

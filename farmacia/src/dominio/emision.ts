@@ -80,6 +80,7 @@ export function peticionDeEmision(lineas: LineaParaEmitir[], consentimiento: Con
       unidadesEntregadas: tramo.unidadesEntregadas,
       via,
       indicaciones: posologia.indicaciones,
+      momento: posologia.momento ?? null,
     })),
   }
 }

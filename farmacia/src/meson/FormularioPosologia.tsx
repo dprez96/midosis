@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import {
   CAMPOS_VACIOS,
+  esMomento,
   LIMITES,
+  MOMENTOS,
   UNIDADES,
   validarPosologia,
   type CamposDePosologia,
@@ -126,11 +128,30 @@ export function FormularioPosologia({ idBase, puedeGuardarPlantilla, alUsar, alG
         </div>
       </div>
       <div>
+        <label htmlFor={id('momento')}>Momento de la toma</label>
+        <select
+          id={id('momento')}
+          aria-describedby={id('momento-ayuda')}
+          value={campos.momento}
+          onChange={(e) => cambiar('momento', esMomento(e.target.value) ? e.target.value : '')}
+        >
+          <option value="">A cualquier hora</option>
+          {Object.entries(MOMENTOS).map(([codigo, nombre]) => (
+            <option key={codigo} value={codigo}>
+              {nombre}
+            </option>
+          ))}
+        </select>
+        <p id={id('momento-ayuda')} className="secundario">
+          La app del paciente fija con esto la hora de las alarmas: en sus comidas, al despertar o al acostarse.
+        </p>
+      </div>
+      <div>
         <label htmlFor={id('indicaciones')}>Indicaciones (opcional)</label>
         <input
           id={id('indicaciones')}
           maxLength={LIMITES.largoIndicaciones}
-          placeholder="Por ejemplo: con alimentos"
+          placeholder="Por ejemplo: tragar entero, con abundante agua"
           value={campos.indicaciones}
           onChange={(e) => cambiar('indicaciones', e.target.value)}
         />
