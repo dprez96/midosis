@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DemandaProyectada } from '../api/cliente'
-import { csv, indicadores, requierenAtencion, totalesPorSemana } from './indicadores'
+import { filasParaExcel, indicadores, requierenAtencion, totalesPorSemana } from './indicadores'
 
 const semanas = ['2026-12-07', '2026-12-14', '2026-12-21', '2026-12-28', '2027-01-04']
 
@@ -24,15 +24,8 @@ describe('indicadores de la demanda', () => {
     expect(k.pico).toEqual({ semana: '2027-01-04', unidades: 60 })
   })
 
-  it('cuenta los productos bajo la meta de retorno y mide el error de la proyección', () => {
-    const k = indicadores(demanda)
-    expect(k.tasaBaja).toBe(1)
-    // (1 + 10) / (30 + 20)
-    expect(k.error).toBeCloseTo(0.22)
-  })
-
-  it('sin nada que comparar, el error no se inventa', () => {
-    expect(indicadores({ ...demanda, desviacion: [] }).error).toBeNull()
+  it('cuenta los productos bajo la meta de retorno', () => {
+    expect(indicadores(demanda).tasaBaja).toBe(1)
   })
 
   it('filtra los totales por producto', () => {
@@ -49,10 +42,9 @@ describe('indicadores de la demanda', () => {
     ])
   })
 
-  it('el CSV se abre en Excel en español: punto y coma, BOM y campos con separador entre comillas', () => {
-    const lineas = csv(demanda).split('\r\n')
-    expect(lineas[0]?.startsWith('﻿Producto;GTIN;Semana del 2026-12-07')).toBe(true)
-    expect(lineas[1]).toBe('Losartán 50 mg;7802250012344;30;0;30;0;60;120;90 %')
-    expect(lineas[2]?.startsWith('"Metformina; 850 mg";')).toBe(true)
+  it('arma la hoja de Excel con una fila por producto, números como números y la tasa como porcentaje', () => {
+    const filas = filasParaExcel(demanda)
+    expect(filas[0]).toEqual(['Producto', 'GTIN', 'Semana del 07-12', 'Semana del 14-12', 'Semana del 21-12', 'Semana del 28-12', 'Semana del 04-01', 'Total', 'Tasa de retorno'])
+    expect(filas[1]).toEqual(['Losartán 50 mg', '7802250012344', 30, 0, 30, 0, 60, 120, { porcentaje: 0.9 }])
   })
 })

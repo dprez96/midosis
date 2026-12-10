@@ -1,4 +1,5 @@
 import type { DemandaProyectada } from '../api/cliente'
+import type { Celda } from './excel'
 
 /** Meta del indicador KPI-05: bajo esta tasa de retorno, el producto se revisa. */
 export const TASA_MINIMA = 0.7
@@ -15,11 +16,6 @@ export interface Indicadores {
   pico: { semana: string; unidades: number } | null
   /** Productos con tasa de retorno bajo la meta: posible abandono. */
   tasaBaja: number
-  /**
-   * Cuánto se equivocó la proyección en las últimas 4 semanas: la suma de las diferencias, sin
-   * signo, sobre lo proyectado. Null si no hay nada que comparar.
-   */
-  error: number | null
 }
 
 /** Unidades por semana sumando todos los productos, o solo [gtin] si se indica. */
@@ -34,13 +30,10 @@ export function indicadores(demanda: DemandaProyectada): Indicadores {
   const maximo = Math.max(0, ...totales)
   const semanaPico = demanda.semanas[totales.indexOf(maximo)]
   const pico = maximo > 0 && semanaPico !== undefined ? { semana: semanaPico, unidades: maximo } : null
-  const proyectado = demanda.desviacion.reduce((a, d) => a + d.proyectado, 0)
-  const diferencias = demanda.desviacion.reduce((a, d) => a + Math.abs(d.real - d.proyectado), 0)
   return {
     proximas4,
     pico,
     tasaBaja: demanda.productos.filter((p) => p.tasaDeRetorno < TASA_MINIMA).length,
-    error: proyectado > 0 ? diferencias / proyectado : null,
   }
 }
 
@@ -86,19 +79,19 @@ export function semana(iso: string): string {
 }
 
 /**
- * La proyección en CSV para armar la programación de compra a CENABAST: una fila por producto,
- * una columna por semana. Separado por punto y coma y con BOM, para que Excel en español lo abra
- * en columnas y con tildes.
+ * La proyección como hoja de cálculo para programar la compra a CENABAST: una fila por
+ * producto, una columna por semana, el total y la tasa de retorno.
  */
-export function csv(demanda: DemandaProyectada): string {
-  const campo = (t: string) => (/[;"\n]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t)
-  const encabezado = ['Producto', 'GTIN', ...demanda.semanas.map((s) => `Semana del ${s}`), 'Total', 'Tasa de retorno']
-  const filas = demanda.productos.map((p) => [
-    p.nombre,
-    p.gtin,
-    ...p.unidades.map(String),
-    String(p.unidades.reduce((a, b) => a + b, 0)),
-    String(Math.round(p.tasaDeRetorno * 100)).concat(' %'),
-  ])
-  return '﻿' + [encabezado, ...filas].map((f) => f.map(campo).join(';')).join('\r\n') + '\r\n'
+export function filasParaExcel(demanda: DemandaProyectada): Celda[][] {
+  const encabezado: Celda[] = ['Producto', 'GTIN', ...demanda.semanas.map((s) => `Semana del ${semana(s)}`), 'Total', 'Tasa de retorno']
+  return [
+    encabezado,
+    ...demanda.productos.map((p): Celda[] => [
+      p.nombre,
+      p.gtin,
+      ...p.unidades,
+      p.unidades.reduce((a, b) => a + b, 0),
+      { porcentaje: p.tasaDeRetorno },
+    ]),
+  ]
 }

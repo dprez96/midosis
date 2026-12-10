@@ -1,7 +1,8 @@
 import { useEffect, useId, useState } from 'react'
 import type { ApiDeDemanda, DemandaProyectada } from '../api/cliente'
+import { libroDeExcel, TIPO_XLSX } from './excel'
 import {
-  csv,
+  filasParaExcel,
   indicadores,
   porcentaje,
   requierenAtencion,
@@ -61,7 +62,7 @@ export function Demanda({ api }: Props) {
 
 /**
  * El panel de la demanda: cuatro indicadores, el gráfico de unidades por semana con filtro por
- * producto, lo que pide atención y la descarga para programar la compra. Las tablas de abajo
+ * producto, lo que pide atención y la descarga en Excel. Las tablas de abajo
  * tienen las mismas cifras, para quien no ve el gráfico.
  */
 function Panel({ demanda }: { demanda: DemandaProyectada }) {
@@ -72,10 +73,11 @@ function Panel({ demanda }: { demanda: DemandaProyectada }) {
   const elegido = demanda.productos.find((p) => p.gtin === gtin)
 
   function descargar() {
-    const url = URL.createObjectURL(new Blob([csv(demanda)], { type: 'text/csv;charset=utf-8' }))
+    const libro = libroDeExcel('Demanda proyectada', filasParaExcel(demanda))
+    const url = URL.createObjectURL(new Blob([libro], { type: TIPO_XLSX }))
     const enlace = document.createElement('a')
     enlace.href = url
-    enlace.download = `demanda-proyectada-${demanda.semanas[0] ?? 'semanas'}.csv`
+    enlace.download = `demanda-proyectada-${demanda.semanas[0] ?? 'semanas'}.xlsx`
     enlace.click()
     URL.revokeObjectURL(url)
   }
@@ -95,11 +97,6 @@ function Panel({ demanda }: { demanda: DemandaProyectada }) {
           detalle={k.tasaBaja === 0 ? 'Todos sobre la meta del KPI-05.' : 'Posible abandono: revíselos abajo.'}
           alerta={k.tasaBaja > 0}
         />
-        <Indicador
-          titulo="Error de la proyección"
-          valor={k.error === null ? 'Sin datos' : porcentaje(k.error)}
-          detalle="En las últimas 4 semanas: cuánto confiar en la cifra."
-        />
       </ul>
 
       <div className="fila filtros-demanda">
@@ -113,7 +110,7 @@ function Panel({ demanda }: { demanda: DemandaProyectada }) {
           ))}
         </select>
         <button type="button" onClick={descargar}>
-          Descargar CSV para la compra
+          Descargar en Excel
         </button>
       </div>
 
