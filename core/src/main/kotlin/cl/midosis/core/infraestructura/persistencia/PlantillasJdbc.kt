@@ -3,6 +3,7 @@ package cl.midosis.core.infraestructura.persistencia
 import cl.midosis.core.dominio.catalogo.Gtin
 import cl.midosis.core.dominio.comuna.CodigoComuna
 import cl.midosis.core.dominio.posologia.Dosis
+import cl.midosis.core.dominio.posologia.MomentoDeToma
 import cl.midosis.core.dominio.posologia.NuevaPlantilla
 import cl.midosis.core.dominio.posologia.PlantillaDePosologia
 import cl.midosis.core.dominio.posologia.PlantillasDePosologia
@@ -30,6 +31,7 @@ class PlantillasJdbc(private val jdbc: JdbcClient) : PlantillasDePosologia {
             duracionDias = rs.getInt("duracion_dias").takeUnless { rs.wasNull() },
             indicaciones = rs.getString("indicaciones"),
             creadaEn = rs.getTimestamp("creada_en").toInstant(),
+            momento = MomentoDeToma.de(rs.getString("momento")),
         )
     }
 
@@ -43,8 +45,8 @@ class PlantillasJdbc(private val jdbc: JdbcClient) : PlantillasDePosologia {
         jdbc.sql(
             """
             INSERT INTO plantilla_posologia
-                (comuna, gtin, cantidad, unidad, frecuencia, duracion_dias, indicaciones, creada_por)
-            VALUES (:comuna, :gtin, :cantidad, :unidad, :frecuencia, :duracion, :indicaciones, :autor)
+                (comuna, gtin, cantidad, unidad, frecuencia, duracion_dias, indicaciones, momento, creada_por)
+            VALUES (:comuna, :gtin, :cantidad, :unidad, :frecuencia, :duracion, :indicaciones, :momento, :autor)
             RETURNING *
             """.trimIndent()
         )
@@ -55,6 +57,7 @@ class PlantillasJdbc(private val jdbc: JdbcClient) : PlantillasDePosologia {
             .param("frecuencia", nueva.frecuencia.toString())
             .param("duracion", nueva.duracionDias)
             .param("indicaciones", nueva.indicaciones)
+            .param("momento", nueva.momento?.codigo)
             .param("autor", autor)
             .query(fila)
             .single()

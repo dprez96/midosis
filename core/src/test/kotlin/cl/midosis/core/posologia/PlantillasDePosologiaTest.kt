@@ -128,6 +128,23 @@ class PlantillasDePosologiaTest : PruebaIntegracion() {
     }
 
     @Test
+    fun `el momento de la toma se guarda con la plantilla y distingue dos plantillas`() {
+        val enAyunas = """{"cantidad": 1, "unidad": "comprimido", "frecuencia": "PT24H", "momento": "en_ayunas"}"""
+        crear(enAyunas).andExpect {
+            status { isCreated() }
+            jsonPath("$.momento") { value("en_ayunas") }
+        }
+        crear("""{"cantidad": 1, "unidad": "comprimido", "frecuencia": "PT24H"}""").andExpect {
+            status { isCreated() }
+            jsonPath("$.momento") { value(null) }
+        }
+        crear(enAyunas).andExpect { status { isConflict() } }
+        crear("""{"cantidad": 1, "unidad": "comprimido", "frecuencia": "PT24H", "momento": "a media tarde"}""").andExpect {
+            status { isBadRequest() }
+        }
+    }
+
+    @Test
     fun `un producto que no esta en el catalogo responde 404`() {
         mvc.get(ruta(fueraDelCatalogo)) {
             header("Authorization", "Bearer ${token(providencia.valor)}")

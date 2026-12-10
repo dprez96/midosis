@@ -16,7 +16,8 @@ const unoDiario: Plantilla = {
   unidad: 'comprimido',
   frecuencia: 'PT24H',
   duracionDias: 180,
-  indicaciones: 'Con alimentos',
+  indicaciones: null,
+  momento: 'con_alimentos',
 }
 
 const EMITIDO: CodigoEmitido = {
@@ -158,7 +159,9 @@ describe('datos de la emisión', () => {
       duracionIndicadaDias: 180,
       unidadesEntregadas: 60,
       via: 'VO',
-      indicaciones: 'Con alimentos',
+      indicaciones: null,
+      // Viaja en la clave «o» del código: la app ancla las tomas en las comidas.
+      momento: 'con_alimentos',
     })
   })
 })

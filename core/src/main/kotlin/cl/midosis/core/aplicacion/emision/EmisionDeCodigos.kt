@@ -82,6 +82,8 @@ class EmisionDeCodigos(
                     dosisEntregadas = tomas,
                     coberturaDias = CodecDeCarga.coberturaDias(tomas, intervalo),
                     via = linea.via,
+                    // La aplicación ancla con esto la hora de las tomas en la rutina del paciente.
+                    observaciones = listOfNotNull(linea.momento?.observacion),
                     nota = linea.indicaciones?.let { recortar(it, 240) },
                 )
             } to motivos

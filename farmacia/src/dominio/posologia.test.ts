@@ -16,9 +16,10 @@ describe('describirPosologia', () => {
         unidad: 'comprimido',
         frecuencia: 'PT12H',
         duracionDias: 30,
-        indicaciones: 'Con alimentos',
+        indicaciones: 'Tragar entero',
+        momento: 'con_alimentos',
       }),
-    ).toBe('1 comprimido cada 12 horas por 30 días. Con alimentos')
+    ).toBe('1 comprimido cada 12 horas por 30 días. Con alimentos. Tragar entero')
   })
 
   it('usa plural, coma decimal y omite lo que no se indicó', () => {
@@ -52,13 +53,25 @@ describe('validarPosologia', () => {
     intervalo: '8',
     unidadDeIntervalo: 'horas',
     duracionDias: '',
-    indicaciones: '  En   ayunas ',
+    indicaciones: '  Tragar   entero ',
+    momento: 'en_ayunas',
   }
 
   it('convierte los campos en la posología que espera core', () => {
     expect(validarPosologia(completos)).toEqual({
-      posologia: { cantidad: 1.5, unidad: 'comprimido', frecuencia: 'PT8H', duracionDias: null, indicaciones: 'En ayunas' },
+      posologia: {
+        cantidad: 1.5,
+        unidad: 'comprimido',
+        frecuencia: 'PT8H',
+        duracionDias: null,
+        indicaciones: 'Tragar entero',
+        momento: 'en_ayunas',
+      },
     })
+  })
+
+  it('sin momento elegido, la posología no lo lleva', () => {
+    expect(validarPosologia({ ...completos, momento: '' })).toMatchObject({ posologia: { momento: null } })
   })
 
   it('explica qué falta, en orden', () => {

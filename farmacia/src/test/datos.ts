@@ -41,7 +41,8 @@ export const cadaDoceHoras: Plantilla = {
   unidad: 'comprimido',
   frecuencia: 'PT12H',
   duracionDias: 30,
-  indicaciones: 'Con alimentos',
+  indicaciones: null,
+  momento: 'con_alimentos',
 }
 
 /**
