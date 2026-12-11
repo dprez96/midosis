@@ -124,16 +124,18 @@ private fun Ajuste(explicacion: String, accion: String, alPedir: () -> Unit) {
 
 /**
  * La próxima toma programada (CU-P-03, paso 7), con qué medicamentos y para quién, o el aviso
- * visible y persistente de «alarmas no garantizadas» si falta un permiso (HU-24).
+ * visible y persistente de «alarmas no garantizadas» si falta un permiso (HU-24). Se vuelve a
+ * leer al volver al frente y cada vez que cambia [versionDelPlan], por ejemplo cuando el
+ * paciente desactiva las alarmas de un tratamiento corregido (HU-33).
  */
 @Composable
-fun ProximaToma(alRevisar: () -> Unit, alVerCalendario: () -> Unit) {
+fun ProximaToma(versionDelPlan: Int, alRevisar: () -> Unit, alVerCalendario: () -> Unit) {
     val contexto = LocalContext.current
     val programador = remember { ProgramadorDeAlarmas(contexto) }
     val almacen = remember { AlmacenDelPlan(contexto) }
     val perfiles = remember { AlmacenDePerfiles(contexto) }
-    var proxima by remember { mutableStateOf(programador.proxima()) }
-    var avisos by remember { mutableStateOf(Agenda.proxima(almacen.leer(), LocalDateTime.now())) }
+    var proxima by remember(versionDelPlan) { mutableStateOf(programador.proxima()) }
+    var avisos by remember(versionDelPlan) { mutableStateOf(Agenda.proxima(almacen.leer(), LocalDateTime.now())) }
     var d by remember { mutableStateOf(Diagnostico.del(contexto)) }
     LifecycleResumeEffect(Unit) {
         proxima = programador.proxima()
