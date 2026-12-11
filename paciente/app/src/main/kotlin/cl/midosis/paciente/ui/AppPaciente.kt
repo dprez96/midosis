@@ -162,6 +162,9 @@ fun AppPaciente() {
     val programador = remember { ProgramadorDeAlarmas(contexto) }
     val estadosGuardados = remember { AlmacenDeEstados(contexto) }
     var estados by remember { mutableStateOf(estadosGuardados.leer()) }
+    // Sube cada vez que se quitan tomas del plan desde la pantalla de inicio, para que la próxima
+    // toma se vuelva a leer sin esperar a que la aplicación vuelva al frente.
+    var versionDelPlan by remember { mutableIntStateOf(0) }
 
     // Cada vez que la aplicación vuelve al frente, y con cada tratamiento nuevo, pregunta a core si
     // la farmacia corrigió o revocó alguno (HU-33). No basta con preguntar al abrirla desde cero:
@@ -284,7 +287,9 @@ fun AppPaciente() {
                     programador.quitarTomas(Correcciones.esDe(t), perfil = t.perfil)
                     estadosGuardados.marcarAlarmasDesactivadas(t.carga.id)
                     estados = estadosGuardados.leer()
+                    versionDelPlan++
                 },
+                versionDelPlan = versionDelPlan,
                 rutina = rutina,
                 alCargar = { pantalla = Pantalla.Escanear },
                 alAjustarRutina = { pantalla = Pantalla.Entrevistar(rutina?.let { Entrevista.desde(it.rutina) } ?: Entrevista()) },
@@ -419,6 +424,7 @@ private fun Inicio(
     alAbrirPerfiles: () -> Unit,
     estados: Map<String, EstadoDeCodigo>,
     alDesactivarAlarmas: (TratamientoGuardado) -> Unit,
+    versionDelPlan: Int,
     rutina: RutinaGuardada?,
     alCargar: () -> Unit,
     alAjustarRutina: () -> Unit,
@@ -456,7 +462,7 @@ private fun Inicio(
                     EstadoDelTratamiento(t, estados[t.carga.id], alDesactivar = { alDesactivarAlarmas(t) })
                 }
             }
-            ProximaToma(alRevisar = alRevisarPermisos, alVerCalendario = alVerCalendario)
+            ProximaToma(versionDelPlan, alRevisar = alRevisarPermisos, alVerCalendario = alVerCalendario)
             Text(LEYENDA, style = MaterialTheme.typography.bodySmall)
         }
         Button(onClick = alCargar, modifier = Modifier.fillMaxWidth().heightIn(min = if (simple) 72.dp else 56.dp)) {
