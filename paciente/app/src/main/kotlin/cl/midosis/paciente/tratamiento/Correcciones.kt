@@ -4,6 +4,7 @@ import cl.midosis.motor.posologia.Frecuencia
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -44,8 +45,12 @@ object Correcciones {
      */
     fun referencia(id: String): String = id.takeLast(8).let { "${it.take(4)}-${it.drop(4)}" }
 
-    /** El cuerpo de POST /api/estado. */
-    fun consulta(ids: List<String>): String = JSONObject().put("ids", ids.take(MAXIMO_POR_CONSULTA)).toString()
+    /**
+     * El cuerpo de POST /api/estado. El arreglo se arma explícito: el org.json de Android no
+     * convierte una List en arreglo y la enviaba como texto («"ids":"[…]"»), que core rechaza. Las
+     * pruebas de la computadora usan otra versión de org.json que sí la convierte, y no lo veían.
+     */
+    fun consulta(ids: List<String>): String = JSONObject().put("ids", JSONArray(ids.take(MAXIMO_POR_CONSULTA))).toString()
 
     /** La respuesta de POST /api/estado, o un mapa vacío si no se entiende. */
     fun interpretar(cuerpo: String): Map<String, EstadoDeCodigo> {

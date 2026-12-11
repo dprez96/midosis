@@ -130,6 +130,16 @@ class CorreccionTest : PruebaIntegracion() {
             .andExpect { status { isBadRequest() } }
     }
 
+    @Test
+    fun `un cuerpo con otro formato responde 400 y no un 401 engañoso`() {
+        // Así lo enviaba la app: el arreglo convertido en texto.
+        mvc.post("/api/estado") { contentType = MediaType.APPLICATION_JSON; content = """{"ids": "[01M0000000000000000000000Z]"}""" }
+            .andExpect {
+                status { isBadRequest() }
+                jsonPath("$.error") { exists() }
+            }
+    }
+
     private fun buscar(referencia: String, rol: String = "qf", comuna: String = "13123") =
         mvc.get("/api/emisiones/referencia/$referencia") { header("Authorization", "Bearer ${token(comuna, rol = rol)}") }
 

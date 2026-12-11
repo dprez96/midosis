@@ -15,6 +15,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.oauth2.jwt.Jwt
+import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -87,6 +88,14 @@ class ManejoDeErrores {
     /** Igual que la consulta de un producto: sin cuerpo, exista o no en otra comuna. */
     @ExceptionHandler(ProductoNoEncontrado::class)
     fun productoNoEncontrado(): ResponseEntity<Unit> = ResponseEntity.notFound().build()
+
+    /**
+     * Un cuerpo que no es el JSON esperado. Sin esto, Spring lo deriva a /error, que pide token,
+     * y quien llama recibe un 401 engañoso: así le pasó a la consulta de estado de la app.
+     */
+    @ExceptionHandler(HttpMessageNotReadableException::class)
+    fun cuerpoIlegible(): ResponseEntity<Map<String, String>> =
+        ResponseEntity.badRequest().body(mapOf("error" to "el cuerpo de la petición no tiene el formato esperado"))
 
     @ExceptionHandler(PlantillaDuplicada::class)
     fun plantillaDuplicada(e: PlantillaDuplicada): ResponseEntity<Map<String, String>> =
