@@ -2,6 +2,7 @@ package cl.midosis.paciente.codigo
 
 import cl.midosis.paciente.tratamiento.Correcciones
 import cl.midosis.paciente.tratamiento.EstadoDeCodigo
+import android.util.Log
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -25,17 +26,23 @@ class ClienteDeEstado(private val urlCore: String) {
                 conexion.doOutput = true
                 conexion.setRequestProperty("Content-Type", "application/json")
                 conexion.outputStream.use { it.write(Correcciones.consulta(ids).toByteArray(Charsets.UTF_8)) }
-                if (conexion.responseCode != 200) return null
+                if (conexion.responseCode != 200) {
+                    // Solo el código HTTP: ni los jti ni la respuesta, que nombran tratamientos.
+                    Log.w(ETIQUETA, "core respondió ${conexion.responseCode} a la consulta de estado")
+                    return null
+                }
                 Correcciones.interpretar(conexion.inputStream.bufferedReader().use { it.readText() })
             } finally {
                 conexion.disconnect()
             }
         } catch (e: IOException) {
+            Log.w(ETIQUETA, "no se pudo consultar el estado en core: ${e.javaClass.simpleName}")
             null
         }
     }
 
     private companion object {
         const val TIEMPO_MS = 10_000
+        const val ETIQUETA = "MiDosis/Estado"
     }
 }

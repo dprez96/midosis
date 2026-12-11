@@ -42,6 +42,16 @@ class CorreccionesTest {
     }
 
     @Test
+    fun `los jti van como arreglo JSON, no como texto`() {
+        // Se revisa el texto crudo: el org.json de estas pruebas convierte una List sola y el de
+        // Android no, así que leerlo de vuelta con JSONObject no detectaba el error.
+        assertEquals(
+            """{"ids":["01M0877000WQNC8FHDYAA6Y83C","01M0877000WQNC8FHDYAA6Y84D"]}""",
+            Correcciones.consulta(listOf("01M0877000WQNC8FHDYAA6Y83C", "01M0877000WQNC8FHDYAA6Y84D")),
+        )
+    }
+
+    @Test
     fun `interpreta la respuesta de core`() {
         val estados = Correcciones.interpretar(
             """{"codigos": [
