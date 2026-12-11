@@ -49,6 +49,7 @@ import cl.midosis.paciente.tratamiento.Resumen
 import cl.midosis.paciente.alarmas.AvisosDeRetiroEnElTelefono
 import cl.midosis.paciente.alarmas.Diagnostico
 import cl.midosis.paciente.alarmas.PlanDeAlarmas
+import cl.midosis.paciente.alarmas.RevisionDeCorrecciones
 import cl.midosis.paciente.alarmas.ProgramadorDeAlarmas
 import cl.midosis.paciente.alarmas.TextoDeLocucion
 import cl.midosis.paciente.alarmas.AlmacenDelPlan
@@ -233,6 +234,8 @@ fun AppPaciente() {
         val tomas = Planificacion.tomasDe(t, revision.planes)
         val programadas = programador.programar(PlanDeAlarmas.construir(tomas, ahora, t.perfil, Perfiles.orden(perfiles, t.perfil)), ahora)
         AvisosDeRetiroEnElTelefono.programar(contexto, ahora)
+        // Desde el primer tratamiento, la farmacia puede avisarle una corrección (HU-33).
+        RevisionDeCorrecciones.programar(contexto)
         // También si quedaron programadas pero el ahorro de batería puede retrasarlas (HU-24).
         pantalla = if (programadas == 0 || !Diagnostico.del(contexto).todoEnOrden) Pantalla.Permisos else Pantalla.Inicio
     }

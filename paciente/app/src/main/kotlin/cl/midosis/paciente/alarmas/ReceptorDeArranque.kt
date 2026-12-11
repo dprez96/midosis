@@ -23,6 +23,7 @@ class ReceptorDeArranque : BroadcastReceiver() {
         if (intencion.action !in ACCIONES) return
         val reprogramadas = ProgramadorDeAlarmas(contexto).reprogramarGuardadas()
         AvisosDeRetiroEnElTelefono.programar(contexto)
+        RevisionDeCorrecciones.programar(contexto)
         Log.i("MiDosis", "alarmas reprogramadas tras ${intencion.action}: $reprogramadas")
     }
 

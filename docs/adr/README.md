@@ -27,3 +27,4 @@ nueva que la reemplaza, y la anterior queda marcada como sustituida.
 | ADR-016 | Formato del sobre: prefijo, COSE etiquetado y claves por función (propuesta) | [016-formato-del-sobre-y-claves.md](016-formato-del-sobre-y-claves.md) |
 | ADR-017 | La aplicación usa Internet solo para el canje con código corto (propuesta) | [017-internet-solo-para-el-canje.md](017-internet-solo-para-el-canje.md) |
 | ADR-018 | El QR se lee con ZXing y CameraX, no con ML Kit (propuesta) | [018-lectura-del-qr-con-zxing.md](018-lectura-del-qr-con-zxing.md) |
+| ADR-019 | La aplicación consulta en segundo plano si la farmacia corrigió un tratamiento | [019-consulta-de-correcciones-en-segundo-plano.md](019-consulta-de-correcciones-en-segundo-plano.md) |

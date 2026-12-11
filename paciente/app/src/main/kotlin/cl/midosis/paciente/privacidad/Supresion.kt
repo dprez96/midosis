@@ -3,6 +3,7 @@ package cl.midosis.paciente.privacidad
 import android.content.Context
 import androidx.core.app.NotificationManagerCompat
 import cl.midosis.paciente.alarmas.AvisosDeRetiroEnElTelefono
+import cl.midosis.paciente.alarmas.RevisionDeCorrecciones
 import cl.midosis.paciente.alarmas.ProgramadorDeAlarmas
 import cl.midosis.paciente.cripto.ClaveDelDispositivo
 
@@ -24,6 +25,7 @@ object Supresion {
         ProgramadorDeAlarmas(contexto).cancelarTodas()
         // Los avisos de próximo retiro van aparte: sin esto seguirían llegando después de borrar.
         AvisosDeRetiroEnElTelefono.cancelar(contexto)
+        RevisionDeCorrecciones.cancelar(contexto)
         NotificationManagerCompat.from(contexto).cancelAll()
         listOf(contexto.noBackupFilesDir, contexto.filesDir, contexto.cacheDir).forEach { carpeta ->
             carpeta.listFiles()?.forEach { it.deleteRecursively() }
