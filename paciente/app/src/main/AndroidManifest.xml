@@ -83,6 +83,12 @@
             android:name=".alarmas.ReceptorDeAvisoNocturno"
             android:exported="false" />
 
+        <!-- La revisión periódica de correcciones (HU-33, ADR-019). Solo el sistema la arranca. -->
+        <service
+            android:name=".alarmas.ServicioDeRevision"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <receiver
             android:name=".alarmas.ReceptorDeArranque"
             android:exported="false">

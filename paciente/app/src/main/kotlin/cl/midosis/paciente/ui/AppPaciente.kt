@@ -20,6 +20,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import cl.midosis.credencial.Carga
 import cl.midosis.credencial.Lectura
 import cl.midosis.motor.rutina.Rutina
@@ -47,6 +49,7 @@ import cl.midosis.paciente.tratamiento.Resumen
 import cl.midosis.paciente.alarmas.AvisosDeRetiroEnElTelefono
 import cl.midosis.paciente.alarmas.Diagnostico
 import cl.midosis.paciente.alarmas.PlanDeAlarmas
+import cl.midosis.paciente.alarmas.RevisionDeCorrecciones
 import cl.midosis.paciente.alarmas.ProgramadorDeAlarmas
 import cl.midosis.paciente.alarmas.TextoDeLocucion
 import cl.midosis.paciente.alarmas.AlmacenDelPlan
@@ -160,9 +163,16 @@ fun AppPaciente() {
     val estadosGuardados = remember { AlmacenDeEstados(contexto) }
     var estados by remember { mutableStateOf(estadosGuardados.leer()) }
 
-    // Al abrir la aplicación y con cada tratamiento nuevo, pregunta a core si la farmacia corrigió
-    // o revocó alguno (HU-33). Sin conexión no pasa nada: queda lo último que se supo.
-    LaunchedEffect(lista) {
+    // Cada vez que la aplicación vuelve al frente, y con cada tratamiento nuevo, pregunta a core si
+    // la farmacia corrigió o revocó alguno (HU-33). No basta con preguntar al abrirla desde cero:
+    // Android la deja viva en segundo plano y el paciente casi nunca la cierra del todo. Sin
+    // conexión no pasa nada: queda lo último que se supo.
+    var vueltasAlFrente by remember { mutableIntStateOf(0) }
+    LifecycleResumeEffect(Unit) {
+        vueltasAlFrente++
+        onPauseOrDispose {}
+    }
+    LaunchedEffect(lista, vueltasAlFrente) {
         val ids = lista.map { it.carga.id }
         val consultados = withContext(Dispatchers.IO) { ClienteDeEstado(BuildConfig.URL_CORE).consultar(ids) } ?: return@LaunchedEffect
         withContext(Dispatchers.IO) { estadosGuardados.actualizar(consultados) }
@@ -224,6 +234,8 @@ fun AppPaciente() {
         val tomas = Planificacion.tomasDe(t, revision.planes)
         val programadas = programador.programar(PlanDeAlarmas.construir(tomas, ahora, t.perfil, Perfiles.orden(perfiles, t.perfil)), ahora)
         AvisosDeRetiroEnElTelefono.programar(contexto, ahora)
+        // Desde el primer tratamiento, la farmacia puede avisarle una corrección (HU-33).
+        RevisionDeCorrecciones.programar(contexto)
         // También si quedaron programadas pero el ahorro de batería puede retrasarlas (HU-24).
         pantalla = if (programadas == 0 || !Diagnostico.del(contexto).todoEnOrden) Pantalla.Permisos else Pantalla.Inicio
     }

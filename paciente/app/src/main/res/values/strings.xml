@@ -8,6 +8,8 @@
     <string name="respuesta_tomada">Tomé</string>
     <string name="respuesta_pospuesta">En 10 minutos</string>
     <string name="respuesta_omitida">No la tomaré</string>
+    <string name="canal_correcciones">Correcciones de la farmacia</string>
+    <string name="canal_correcciones_descripcion">Avisa si la farmacia corrigió o anuló un tratamiento cargado en este teléfono.</string>
     <string name="canal_retiros">Retiros en la farmacia</string>
     <string name="canal_retiros_descripcion">Avisa unos días antes de que se acabe lo que retiraste, para volver a la farmacia a tiempo.</string>
     <string name="retiro_titulo">Vuelve pronto a la farmacia</string>

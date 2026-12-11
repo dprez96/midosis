@@ -4,6 +4,7 @@ import android.app.Application
 import cl.midosis.paciente.alarmas.AvisosDeRetiroEnElTelefono
 import cl.midosis.paciente.alarmas.AvisosNocturnosEnElTelefono
 import cl.midosis.paciente.alarmas.CanalDeTomas
+import cl.midosis.paciente.alarmas.RevisionDeCorrecciones
 
 class AplicacionMiDosis : Application() {
     override fun onCreate() {
@@ -13,5 +14,6 @@ class AplicacionMiDosis : Application() {
         CanalDeTomas.crear(this)
         AvisosDeRetiroEnElTelefono.crearCanal(this)
         AvisosNocturnosEnElTelefono.crearCanal(this)
+        RevisionDeCorrecciones.crearCanal(this)
     }
 }
