@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ErrorDeApi, type ApiDeDemanda, type DemandaProyectada } from '../api/cliente'
 import { Demanda } from './Demanda'
@@ -37,6 +38,26 @@ describe('Demanda proyectada (HU-27)', () => {
     const tabla = await screen.findByRole('table', { name: /proyectado frente a retirado/ })
     const fila = within(tabla).getByRole('row', { name: /Losartán 50 mg/ })
     expect(within(fila).getByText('-10')).toBeInTheDocument()
+  })
+
+  it('resume la demanda en indicadores y la muestra en un gráfico que se puede filtrar', async () => {
+    const usuario = userEvent.setup()
+    render(<Demanda api={api(async () => proyectada)} />)
+
+    const indicadores = await screen.findByRole('list', { name: 'Indicadores de la demanda' })
+    expect(within(indicadores).getByText('30 unidades')).toBeInTheDocument()
+    expect(within(indicadores).getByText('Semana del 16-11')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Unidades por semana, todos los productos' })).toBeInTheDocument()
+    expect(screen.getByRole('graphics-symbol', { name: 'Semana del 16-11: 30 unidades' })).toBeInTheDocument()
+
+    await usuario.selectOptions(screen.getByLabelText('Producto'), 'Losartán 50 mg')
+    expect(screen.getByRole('img', { name: 'Unidades por semana, Losartán 50 mg' })).toBeInTheDocument()
+  })
+
+  it('señala lo que requiere atención', async () => {
+    render(<Demanda api={api(async () => proyectada)} />)
+    const seccion = await screen.findByRole('region', { name: 'Requiere atención' })
+    expect(within(seccion).getByText(/33 % menos de lo proyectado/)).toBeInTheDocument()
   })
 
   it('sin tratamientos en curso lo dice', async () => {

@@ -107,7 +107,6 @@ export function Emision({
           {CONSENTIMIENTO.parrafos.map((p) => (
             <p key={p}>{p}</p>
           ))}
-          <p className="secundario">Versión del texto: {CONSENTIMIENTO.version}</p>
           <div className="fila">
             <button type="button" className="primario" onClick={() => void emitir(lineas)}>
               El paciente acepta
